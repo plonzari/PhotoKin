@@ -19,7 +19,8 @@ def validate_app(app, build_number):
     files = sorted(app.iterdir())
     compiled_icon_present = False
     for path in files:
-        known_icon = re.fullmatch(r"AppIcon\d+x\d+(?:@[23]x)?(?:~iphone)?\.png", path.name)
+        # The compiled catalog can include both icon idioms. The plist defines the supported device family.
+        known_icon = re.fullmatch(r"AppIcon\d+x\d+(?:@[23]x)?(?:~(?:iphone|ipad))?\.png", path.name)
         check(
             not path.is_symlink() and path.is_file() and (path.name in expected_files or known_icon),
             f"Unexpected app bundle entry: {path.name}",
