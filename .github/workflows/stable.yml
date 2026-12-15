@@ -1,0 +1,50 @@
+name: Prepare stable release
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Artifact ID from the download URL of the tested IPA
+        required: true
+        type: string
+      tested_sha256:
+        description: SHA-256 of the unsigned IPA used for installation
+        required: true
+        type: string
+      iphone_confirmed:
+        description: I confirmed this exact build works on my physical iPhone
+        required: true
+        type: boolean
+      changes:
+        description: Short, public summary of changes
+        required: true
+        type: string
+      limitations:
+        description: Known limitations and any device checks still pending
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency: prepare-stable
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main' && inputs.iphone_confirmed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the tested artifact and prepare a release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          TESTED_SHA256: ${{ inputs.tested_sha256 }}
+          RELEASE_CHANGES: ${{ inputs.changes }}
+          RELEASE_LIMITATIONS: ${{ inputs.limitations }}
+        run: python3 Scripts/prepare_stable.py

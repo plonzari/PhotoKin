@@ -2,14 +2,17 @@ import Foundation
 import SwiftUI
 
 struct SettingsView: View {
+    let library: PhotoLibrary
     @AppStorage("protectFavorites") private var protectFavorites = true
-    @AppStorage("downloadCloudPhotos") private var downloadCloudPhotos = false
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("Download from iCloud", isOn: $downloadCloudPhotos)
+                    Toggle("Download from iCloud", isOn: Binding(
+                        get: { library.allowsDownloads },
+                        set: { library.setDownloadsAllowed($0) }
+                    ))
                     Toggle("Protect favorites", isOn: $protectFavorites)
                 } header: {
                     Text("Photo library")

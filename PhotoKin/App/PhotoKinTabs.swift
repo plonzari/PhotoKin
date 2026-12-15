@@ -65,7 +65,7 @@ struct PhotoKinTabs: View {
             }
 
             Tab("Settings", systemImage: "gearshape", value: Page.settings) {
-                SettingsView()
+                SettingsView(library: library)
             }
         }
         .task { library.reload() }

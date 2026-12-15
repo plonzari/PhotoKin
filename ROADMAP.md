@@ -1,6 +1,20 @@
 # Milestone plan
 
-Work in order. Each milestone keeps previous features working. References such as S1 point to [SPECIFICATION.md](SPECIFICATION.md). The current handoff is in [PROGRESS.md](PROGRESS.md).
+Follow the revised sequence below. The original milestones retain their acceptance criteria. References such as S1 point to [SPECIFICATION.md](SPECIFICATION.md). The current handoff is in [PROGRESS.md](PROGRESS.md).
+
+## Revised sequence after the architecture audit
+
+| Phase | Delivery | Suggested Codex model and reasoning |
+| --- | --- | --- |
+| R0 | Verify installation continuity and renewal on the iPhone. Use the existing verified IPA and proceed independently of R1. | GPT-6.2 Sol, medium |
+| R1 | Cancel obsolete reads and reject late results on Photos scope or iCloud policy changes. Exercise delayed image and analysis callbacks in synthetic tests. | GPT-6.3 Astra, high |
+| R2 | Revalidate the selected photo by ID, preserve valid navigation on routine refresh, clarify limited access and relative scores, and make burst, paging and error behavior dependable. Requires R1 and a device baseline. | GPT-6.2 Sol, high |
+| R3 | Create a versioned SQLite inventory with tested migrations and transactional, authorization-aware reconciliation. | GPT-6.3 Astra, xhigh |
+| R4 | Add resumable feature extraction and exact indexed seed searches across dates. Measure before adding approximate retrieval. | GPT-6.3 Astra, xhigh |
+| R5 | Validate duplicate proposals with alignment and every-pair checks. Add independent thresholds, zoom and comparison. | GPT-6.3 Astra, xhigh |
+| R6–R9 | Add moment, subject and appearance search, then local place and combined filters. Keep network geocoding optional. | GPT-6.3 Astra, high for R6–R7 and xhigh for R8. GPT-6.2 Sol, high for R9. |
+| R10 | Add manual deletion only with separate authorization and the M9 safety checks. | GPT-6.3 Astra, xhigh |
+| R11–R12 | Consider bounded local semantic refinement, then verify scale, accessibility and update durability. Start measurements in R2. | GPT-6.3 Astra, high |
 
 The first usable release pulls the core read-only browser from M2 and an initial visual threshold search from M4 into one delivery, at the user's request. The remaining M2 browser filters, M3 durable index, M4 duplicate-specific verification and all photo changes retain their separate acceptance work.
 

@@ -1,6 +1,6 @@
 # PhotoKin
 
-PhotoKin is a planned native iPhone app for finding similar photos, comparing them and manually removing unwanted copies. It will analyze photos on the device. The main screen and About will both say **Inspired by Nicu**.
+PhotoKin is a native iPhone app for finding and comparing similar photos. It analyzes photos on the device. The main screen and About both say **Inspired by Nicu**.
 
 **Try visual search.** In **Clean**, tap **Browse Photos**, allow full or selected photo access, and tap a photo in **Explore**. PhotoKin compares it on the iPhone with up to 200 accessible photos nearby in capture-date order. Move the **Similarity** slider to filter the results. **Settings → Download from iCloud** is optional and starts off. Photos saved from Google Photos into Apple Photos can enter the same library. The app reads your library and leaves editing and deletion for later. See [Progress](PROGRESS.md) for the current IPA and iPhone evidence.
 
@@ -10,13 +10,13 @@ PhotoKin is a planned native iPhone app for finding similar photos, comparing th
 | [Roadmap](ROADMAP.md) | Milestones and acceptance tests |
 | [Specification](SPECIFICATION.md) | Product, privacy and delivery requirements |
 | [Architecture](ARCHITECTURE.md) | Apple API references, algorithms, storage and repository layout |
-| [Installation](INSTALLATION.md) | Publish from Windows, download an IPA, sign, install and update |
+| [Installation](INSTALLATION.md) | Download an IPA, sign, install, update and promote a tested build |
 | [Troubleshooting](TROUBLESHOOTING.md) | GitHub, build, signing and device problems |
 | [Agent instructions](AGENTS.md) | Working agreement for future Codex sessions |
 
 ## Windows 11 setup
 
-1. Use [the GitHub Desktop walkthrough](INSTALLATION.md#1-publish-the-existing-repository) to publish the existing repository. For a later fresh checkout, use that repository's **Code → HTTPS** URL with **File → Clone repository** in Desktop or `git clone`. In PowerShell, inspect `git status --short --branch` and `git remote -v`.
+1. Use the existing [plonzari/PhotoKin repository](https://github.com/plonzari/PhotoKin). For a fresh checkout, use **Code → HTTPS** with **File → Clone repository** in GitHub Desktop or `git clone https://github.com/plonzari/PhotoKin.git`. In PowerShell, inspect `git status --short --branch` and `git remote -v`.
 2. Keep changes on a branch for review. Review source, commit metadata and CI outputs before publishing. Keep personal photos, real metadata, app databases, device logs, signing material, Apple Account credentials and verification codes off GitHub.
 3. Edit `project.yml` and Swift sources in Windows. The workflow generates the Xcode project on macOS. Project files, DerivedData, result bundles, packages and local signing files are ignored by Git.
 
@@ -43,17 +43,19 @@ xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin \
 ```
 
 5. The [packaging script](Scripts/package_ipa.py) stages the complete app under `Payload/PhotoKin.app`, zips it with executable permissions and unpacks it for verification. It checks the bundle and build identity, deployment floor, app icon, arm64 iPhoneOS Mach-O, explicit unsigned state and expected file list. It generates a SHA-256 file for the IPA.
-6. It runs the unit and UI tests against the selected simulator. Successful `main` pushes and manual `main` runs then upload the IPA and checksum for seven days. The result bundle and raw simulator diagnostics stay on the runner. Record the commit, run link, test totals and artifact name in [Progress](PROGRESS.md), then complete device acceptance separately. [Workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
+6. It runs the unit and UI tests against the selected simulator. Successful `main` builds upload the IPA, checksum and `build.json` for seven days. The run summary links to the ZIP and records the version, build, commit and hash. Simulator diagnostics stay on the runner. Record test totals and device evidence separately in [Progress](PROGRESS.md). [Workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
 
 ## Get an IPA on Windows
 
-Open **Actions → iOS → Run workflow** on `main` or select a successful `main` run. Confirm its commit and both test and device build results. Download the artifact from the run summary and extract the outer ZIP, leaving the IPA intact. In its directory run the following and compare it with `PhotoKin-unsigned.ipa.sha256`. [GitHub artifact download](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+For an experimental build, open [Actions → iOS](https://github.com/plonzari/PhotoKin/actions/workflows/ios.yml), open the green `main` run for the commit you want, and select the ZIP under **Summary → Artifacts**. Extract the outer ZIP and keep the IPA and checksum. Compare the output below with `PhotoKin-unsigned.ipa.sha256` before signing. [GitHub artifact download](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\PhotoKin-unsigned.ipa
 ```
 
-If the artifact expired, rebuild the trusted revision. A checksum verifies file integrity. Review the source and build provenance before installing.
+Stable downloads appear at [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) and [Download PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) after the first stable release is published. Find older builds in [Releases](https://github.com/plonzari/PhotoKin/releases). To download and verify the latest stable IPA in PowerShell, run `.\Scripts\Get-PhotoKin.ps1` from the checkout. Use `-Destination` if an IPA with the same filename already exists in Downloads.
+
+The normal cycle is to commit and push source, download the CI artifact, install it with Sideloadly, then [promote those exact bytes](INSTALLATION.md#7-promote-a-confirmed-iphone-build) after confirming the build on your iPhone. Save the original ZIP and hash before the artifact expires. The app version comes from `project.yml` and the build number from the iOS Actions run number. **Settings → About** shows both. Reruns keep the build number and get a new attempt number. Use the artifact URL and SHA-256 to distinguish them.
 
 ## Free Apple Account limits
 

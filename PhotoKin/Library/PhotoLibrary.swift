@@ -11,6 +11,20 @@ struct LibraryPhoto: Identifiable, Hashable, Sendable {
     var title: String? = nil
 }
 
+struct PhotoReadScope: Hashable, Sendable {
+    let revision: Int
+    let policyRevision: Int
+    let allowsDownloads: Bool
+}
+
+enum PhotoImageResult: Sendable {
+    case image(UIImage)
+    case cloudUnavailable
+    case unavailable
+    case invalidated
+    case cancelled
+}
+
 @MainActor
 protocol PhotoLibraryReading: AnyObject {
     var authorization: PHAuthorizationStatus { get }
@@ -18,7 +32,7 @@ protocol PhotoLibraryReading: AnyObject {
     func requestAuthorization() async
     func reload() -> Int
     func photos(in range: Range<Int>) -> [LibraryPhoto]
-    func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> UIImage?
+    func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> PhotoImageResult
 }
 
 @MainActor
@@ -28,15 +42,34 @@ final class PhotoLibrary {
     static let searchLimit = 200
 
     private let reader: any PhotoLibraryReading
+    private let defaults: UserDefaults
+    private static let downloadKey = "downloadCloudPhotos"
+    @ObservationIgnored private var imageTasks: [UUID: Task<PhotoImageResult, Never>] = [:]
+    private var policyRevision = 0
+    private(set) var allowsDownloads: Bool
     private(set) var access: PHAuthorizationStatus
     private(set) var photos: [LibraryPhoto] = []
     private(set) var count = 0
     private(set) var revision = 0
 
-    init(reader: any PhotoLibraryReading) {
+    init(reader: any PhotoLibraryReading, defaults: UserDefaults = .standard) {
         self.reader = reader
+        self.defaults = defaults
         access = reader.authorization
+        allowsDownloads = defaults.bool(forKey: Self.downloadKey)
         reader.onChange = { [weak self] in self?.reload() }
+    }
+
+    var scope: PhotoReadScope {
+        PhotoReadScope(revision: revision, policyRevision: policyRevision, allowsDownloads: allowsDownloads)
+    }
+
+    func setDownloadsAllowed(_ allowed: Bool) {
+        guard allowed != allowsDownloads else { return }
+        policyRevision += 1
+        allowsDownloads = allowed
+        cancelImageTasks()
+        defaults.set(allowed, forKey: Self.downloadKey)
     }
 
     static func forApp() -> PhotoLibrary {
@@ -52,11 +85,13 @@ final class PhotoLibrary {
     }
 
     func reload() {
+        revision += 1
+        cancelImageTasks()
         let visibleCount = max(photos.count, Self.pageSize)
         access = reader.authorization
-        count = reader.reload()
+        let accessibleCount = reader.reload()
+        count = access == .authorized || access == .limited ? accessibleCount : 0
         photos = reader.photos(in: 0..<min(visibleCount, count))
-        revision += 1
     }
 
     func showOlderPhotos() {
@@ -71,8 +106,39 @@ final class PhotoLibrary {
         return reader.photos(in: start..<(start + length)).filter { $0.id != photo.id }
     }
 
-    func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool = false, download: Bool) async -> UIImage? {
-        await reader.image(for: photo, size: size, fit: fit, download: download)
+    func isCurrent(_ expected: PhotoReadScope) -> Bool {
+        if reader.authorization != access { reload() }
+        return scope == expected && (access == .authorized || access == .limited)
+    }
+
+    func image(
+        for photo: LibraryPhoto, size: CGFloat, fit: Bool = false, in expected: PhotoReadScope, localOnly: Bool = false
+    ) async -> PhotoImageResult {
+        guard isCurrent(expected) else { return .invalidated }
+        guard !Task.isCancelled else { return .cancelled }
+        let id = UUID()
+        let task = Task {
+            guard self.isCurrent(expected) else { return PhotoImageResult.invalidated }
+            guard !Task.isCancelled else { return PhotoImageResult.cancelled }
+            return await reader.image(for: photo, size: size, fit: fit, download: expected.allowsDownloads && !localOnly)
+        }
+        imageTasks[id] = task
+        defer { imageTasks.removeValue(forKey: id) }
+
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        guard isCurrent(expected) else { return .invalidated }
+        guard !Task.isCancelled else { return .cancelled }
+        if case .invalidated = result { reload() }
+        return result
+    }
+
+    private func cancelImageTasks() {
+        for task in imageTasks.values { task.cancel() }
+        imageTasks.removeAll()
     }
 }
 
@@ -124,13 +190,26 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
         }
     }
 
-    func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> UIImage? {
+    func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> PhotoImageResult {
         let access = authorization
-        guard access == .authorized || access == .limited, !Task.isCancelled,
+        guard !Task.isCancelled else { return .cancelled }
+        guard access == .authorized || access == .limited,
               let asset = PHAsset.fetchAssets(withLocalIdentifiers: [photo.id], options: nil).firstObject else {
-            return nil
+            return .invalidated
         }
-        return await PhotoImageRequest(manager: manager).image(for: asset, size: size, fit: fit, download: download)
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = fit ? .exact : .fast
+        options.isNetworkAccessAllowed = download
+        return await PhotoImageRequest(cancel: manager.cancelImageRequest).image(download: download) { handler in
+            manager.requestImage(
+                for: asset,
+                targetSize: CGSize(width: size, height: size),
+                contentMode: fit ? .aspectFit : .aspectFill,
+                options: options,
+                resultHandler: handler
+            )
+        }
     }
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
@@ -139,56 +218,61 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
 }
 
 @MainActor
-private final class PhotoImageRequest {
-    private let manager: PHImageManager
-    private var requestID = PHInvalidImageRequestID
-    private var continuation: CheckedContinuation<UIImage?, Never>?
+final class PhotoImageRequest {
+    typealias Handler = @Sendable (UIImage?, [AnyHashable: Any]?) -> Void
 
-    init(manager: PHImageManager) {
-        self.manager = manager
+    private let cancel: (PHImageRequestID) -> Void
+    private var requestID = PHInvalidImageRequestID
+    private var continuation: CheckedContinuation<PhotoImageResult, Never>?
+
+    init(cancel: @escaping (PHImageRequestID) -> Void) {
+        self.cancel = cancel
     }
 
-    func image(for asset: PHAsset, size: CGFloat, fit: Bool, download: Bool) async -> UIImage? {
+    func image(download: Bool, start: (@escaping Handler) -> PHImageRequestID) async -> PhotoImageResult {
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 guard !Task.isCancelled else {
-                    continuation.resume(returning: nil)
+                    continuation.resume(returning: .cancelled)
                     return
                 }
                 self.continuation = continuation
-                let options = PHImageRequestOptions()
-                options.deliveryMode = .highQualityFormat
-                options.resizeMode = fit ? .exact : .fast
-                options.isNetworkAccessAllowed = download
-                let handler: @Sendable (UIImage?, [AnyHashable: Any]?) -> Void = { [weak self] image, info in
-                    let stopped = info?[PHImageCancelledKey] as? Bool == true || info?[PHImageErrorKey] != nil
+                requestID = start { [weak self] image, info in
                     let degraded = info?[PHImageResultIsDegradedKey] as? Bool == true
                     let cloudOnly = !download && info?[PHImageResultIsInCloudKey] as? Bool == true
-                    guard stopped || !degraded || cloudOnly else { return }
-                    Task { @MainActor in self?.finish(stopped || degraded ? nil : image) }
+                    let result: PhotoImageResult
+                    if info?[PHImageCancelledKey] as? Bool == true {
+                        result = .cancelled
+                    } else if cloudOnly && (degraded || image == nil) {
+                        result = .cloudUnavailable
+                    } else if info?[PHImageErrorKey] != nil {
+                        result = .unavailable
+                    } else if degraded {
+                        return
+                    } else if let image {
+                        result = .image(image)
+                    } else {
+                        result = .unavailable
+                    }
+                    Task { @MainActor in self?.finish(result) }
                 }
-                requestID = manager.requestImage(
-                    for: asset,
-                    targetSize: CGSize(width: size, height: size),
-                    contentMode: fit ? .aspectFit : .aspectFill,
-                    options: options,
-                    resultHandler: handler
-                )
             }
         } onCancel: { [self] in
             Task { @MainActor in
-                finish(nil)
-                if requestID != PHInvalidImageRequestID {
-                    manager.cancelImageRequest(requestID)
+                let pendingID = requestID
+                finish(.cancelled)
+                if pendingID != PHInvalidImageRequestID {
+                    cancel(pendingID)
                 }
             }
         }
     }
 
-    private func finish(_ image: UIImage?) {
+    private func finish(_ result: PhotoImageResult) {
         let pending = continuation
         continuation = nil
-        pending?.resume(returning: image)
+        requestID = PHInvalidImageRequestID
+        pending?.resume(returning: result)
     }
 }
 
@@ -208,16 +292,16 @@ private final class SamplePhotoReader: PhotoLibraryReading {
         }
     }
 
-    func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> UIImage? {
-        guard let sample = SampleLibrary.items.first(where: { $0.id == photo.id }) else { return nil }
+    func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> PhotoImageResult {
+        guard let sample = SampleLibrary.items.first(where: { $0.id == photo.id }) else { return .unavailable }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format)
-        return renderer.image { context in
+        return .image(renderer.image { context in
             UIColor.systemIndigo.setFill()
             context.fill(CGRect(x: 0, y: 0, width: size, height: size))
             UIImage(systemName: sample.symbol)?.withTintColor(.white, renderingMode: .alwaysOriginal)
                 .draw(in: CGRect(x: size / 4, y: size / 4, width: size / 2, height: size / 2))
-        }
+        })
     }
 }

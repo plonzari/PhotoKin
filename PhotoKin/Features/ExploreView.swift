@@ -7,7 +7,6 @@ struct ExploreView: View {
     let library: PhotoLibrary
     @State private var path: [LibraryPhoto] = []
     @Environment(\.openURL) private var openURL
-    @AppStorage("downloadCloudPhotos") private var download = false
 
     private let columns = [GridItem(.adaptive(minimum: 94), spacing: 10, alignment: .top)]
 
@@ -74,7 +73,7 @@ struct ExploreView: View {
                         ForEach(library.photos) { photo in
                             NavigationLink(value: photo) {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    PhotoThumbnail(library: library, photo: photo, download: download)
+                                    PhotoThumbnail(library: library, photo: photo)
                                     if let date = photo.date {
                                         Text(date, format: .dateTime.month(.abbreviated).day().year())
                                             .font(.caption2)
@@ -120,13 +119,21 @@ struct ExploreView: View {
 struct PhotoThumbnail: View {
     let library: PhotoLibrary
     let photo: LibraryPhoto
-    let download: Bool
     @State private var thumbnail: UIImage?
+    @State private var loadedScope: PhotoReadScope?
+    @State private var initialScope: PhotoReadScope
+
+    init(library: PhotoLibrary, photo: LibraryPhoto) {
+        self.library = library
+        self.photo = photo
+        _initialScope = State(initialValue: library.scope)
+    }
 
     var body: some View {
+        let scope = library.scope
         GeometryReader { geometry in
             ZStack(alignment: .topTrailing) {
-                if let thumbnail {
+                if loadedScope == scope, let thumbnail {
                     Image(uiImage: thumbnail)
                         .resizable()
                         .scaledToFill()
@@ -150,10 +157,13 @@ struct PhotoThumbnail: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
-        .task(id: download) {
+        .task(id: scope) {
             thumbnail = nil
-            let loaded = await library.image(for: photo, size: 336, download: download)
-            if !Task.isCancelled { thumbnail = loaded }
+            let result = await library.image(for: photo, size: 336, in: scope, localOnly: scope != initialScope)
+            if case let .image(loaded) = result, !Task.isCancelled, library.isCurrent(scope) {
+                loadedScope = scope
+                thumbnail = loaded
+            }
         }
     }
 }

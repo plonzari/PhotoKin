@@ -1,10 +1,17 @@
 # PhotoKin handoff
 
-**2026-12-15 · PhotoKin 0.2.0 build 11 passed CI · Hardware library and search check pending**
+**2026-12-15 · PhotoKin 0.2.0 build 11 passed CI · R1 targets 0.2.1**
 
 ## Current state
 
 The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKin](https://github.com/plonzari/PhotoKin). All six M0 documents were present as local files when M1 began. The first commit, `547e829ed4146c847bc6fbca8451f3926c40b0ff`, includes them and uses a GitHub `noreply` author address.
+
+## R1 and release management
+
+- The [revised sequence](ROADMAP.md#revised-sequence-after-the-architecture-audit) starts with R0 device continuity in parallel with R1 invalidation. The next engineering task after R1 CI and the device baseline is R2 browser reliability, using GPT-6.2 Sol with high reasoning.
+- R1 shares the persisted iCloud switch across tabs. Photos scope and policy changes cancel pending image requests. Thumbnails, previews and search reject work from obsolete scopes, including analysis that returns late. A policy change clears previous matches and requires a deliberate search or preview restart.
+- The [public repository](https://github.com/plonzari/PhotoKin) had no tags and its [latest release endpoint](https://github.com/plonzari/PhotoKin/releases/latest) returned 404 when checked. The development workflow uploads the successful run's original IPA, checksum and build metadata. Stable promotion uses a separate owner-confirmed workflow, verifies the exact IPA against the run attempt and prepares a draft for review. The previous local proposal would automatically mark a CI build as Latest.
+- Open checks before acceptance include Xcode 27 simulator tests, the unsigned R1 device build and package, iPhone Photos and iCloud behavior, in-place identity and preference continuity, and actual renewal. Stable promotion requires the owner's confirmation of an exact IPA. [Device checklist](INSTALLATION.md#8-verify-photos-access-and-icloud-changes-on-iphone)
 
 ## PhotoKin 0.2.0
 
@@ -35,7 +42,7 @@ On the iPhone, install build 11 with the existing Sideloadly setup. In Clean, ta
 | --- | --- |
 | Runner inventory and tools | GitHub lists `xcode-27` as a standard hosted runner. Its inventory includes Xcode 27.2 and iPhone 18 Pro simulators on iOS 27.0 and 27.2. XcodeGen 2.49.1 asset digest and the two action release commits were reviewed. See [CI references](README.md#github-actions-build-contract-for-m1). |
 | Local validation | Windows checks passed for synthetic simulator selection, the 1024 px icon, Markdown links, public file review and IPA validation with mocked macOS tools. The package requires `UIDeviceFamily` to equal `[1]`. |
-| GitHub repository and revision | [plonzari/PhotoKin](https://github.com/plonzari/PhotoKin) is configured and GitHub shows it as Private. Public visibility remains pending. |
+| GitHub repository and revision | [plonzari/PhotoKin](https://github.com/plonzari/PhotoKin) is public. |
 | XcodeGen project generation and Swift/XCTest compilation | Passed on `381696e66801b294db6ed5da527797e84bcb49fe` in [Actions run 5](https://github.com/plonzari/PhotoKin/actions/runs/49451376761) with Xcode 27.2. The iPhone 18 Pro simulator on iOS 27.2 reported 2 tests passed, 0 failed and 0 skipped. The unsigned iPhone Release build completed. |
 | IPA validation and downloadable artifact | [PhotoKin-unsigned-5-1](https://github.com/plonzari/PhotoKin/actions/runs/49451376761/artifacts/16838925943) was uploaded in run 5 with seven-day retention. [Package log](https://github.com/plonzari/PhotoKin/actions/runs/49451376761/job/152225475355#step:6:12) reports version `0.1.0`, build `5`, ID `com.sorin.photokin`, unsigned arm64 iPhoneOS and an app bundle containing the executable, Info.plist, PkgInfo, Assets.car and two generated icon PNGs. The IPA SHA-256 is `52ae77d6ce00919070ae64280dfa9f02c2ab32bf54e6bc52e1ac84cbf8bc2242`. |
 | In-place update test IPA | [Actions run 6](https://github.com/plonzari/PhotoKin/actions/runs/49454904121) on `8f99facdd86a19c305c3cce4be586ac79d4a1bf2` passed two simulator tests and validated the unsigned iPhone Release IPA with ID `com.sorin.photokin`. [PhotoKin-unsigned-6-1](https://github.com/plonzari/PhotoKin/actions/runs/49454904121/artifacts/16838729469) was downloaded and extracted on Windows. The IPA SHA-256 matched the package log and checksum file, `fe8c1db4a6e9308b656fdb3f027076271697e14486043a7e2e400656e5c514d2`. Build 6 has the same app source as build 5. |
@@ -49,7 +56,7 @@ On the iPhone, install build 11 with the existing Sideloadly setup. In Clean, ta
 
 1. Finish verifying the [in-place update](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed). Confirm that build 6 used the same installed ID and kept the changed Settings preference. Keep the existing app on the phone.
 2. Verify renewal before expiry. The exact installed bundle ID criterion remains open even if the signer-assigned ID proves repeatable. Carrying forward a signer-assigned ID for installed development builds requires the user's approval.
-3. Confirm repository visibility with the owner. The intended visibility is public. The user moved the first browser and visual search release ahead of these remaining delivery checks.
+3. Use the existing verified IPA to establish R0 device continuity. The user moved the first browser and visual search release ahead of these delivery checks.
 
 ### Requested follow-ups
 
