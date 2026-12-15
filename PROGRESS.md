@@ -1,6 +1,6 @@
 # PhotoKin handoff
 
-**2026-12-15 · M1 compiled and tested on the first revision · IPA and iPhone acceptance pending**
+**2026-12-15 · M1 CI and unsigned IPA passed · Public visibility and iPhone acceptance pending**
 
 ## Current state
 
@@ -20,15 +20,19 @@ The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKi
 | Runner inventory and tools | GitHub lists `xcode-27` as a standard hosted runner. Its inventory includes Xcode 27.2 and iPhone 18 Pro simulators on iOS 27.0 and 27.2. XcodeGen 2.49.1 asset digest and the two action release commits were reviewed. See [CI references](README.md#github-actions-build-contract-for-m1). |
 | Local validation | Windows checks passed for synthetic simulator selection, the 1024 px icon, Markdown links, public file review and IPA validation with mocked macOS tools. The package requires `UIDeviceFamily` to equal `[1]`. |
 | GitHub repository and revision | [plonzari/PhotoKin](https://github.com/plonzari/PhotoKin) is configured and GitHub shows it as Private. Public visibility remains pending. |
-| XcodeGen project generation and Swift/XCTest compilation | Passed in [Actions run 1](https://github.com/plonzari/PhotoKin/actions/runs/49444109567) with Xcode 27.2. The simulator tests passed on iPhone 18 Pro, iOS 27.2, with 2 passed, 0 failed and 0 skipped. The unsigned iPhone Release build completed. |
-| IPA validation and downloadable artifact | [Run 1](https://github.com/plonzari/PhotoKin/actions/runs/49444109567/job/152200675308#step:7:12) rejected an Xcode-generated `AppIcon76x76@2x~ipad.png`. [Run 2](https://github.com/plonzari/PhotoKin/actions/runs/49447604164), revision `aa4b2853446cf506150a5c754977b280abe1aba9`, passed the icon check and found `UIDeviceFamily = [1, 2]`. [Run 3](https://github.com/plonzari/PhotoKin/actions/runs/49448925496), revision `6a3f0a454eef8e1bfcf87d6893d67b7c330494b9`, still generated the iPad icon with the app-target override. The validator accepts either icon idiom and separately requires `UIDeviceFamily = [1]`. CI now checks the device package before simulator tests and uploads only after both pass. No artifact yet. [Apple build settings](https://developer.apple.com/documentation/xcode/build-settings-reference#Targeted-Device-Families) |
+| XcodeGen project generation and Swift/XCTest compilation | Passed on `381696e66801b294db6ed5da527797e84bcb49fe` in [Actions run 5](https://github.com/plonzari/PhotoKin/actions/runs/49451376761) with Xcode 27.2. The iPhone 18 Pro simulator on iOS 27.2 reported 2 tests passed, 0 failed and 0 skipped. The unsigned iPhone Release build completed. |
+| IPA validation and downloadable artifact | [PhotoKin-unsigned-5-1](https://github.com/plonzari/PhotoKin/actions/runs/49451376761/artifacts/16838925943) was uploaded in run 5 with seven-day retention. [Package log](https://github.com/plonzari/PhotoKin/actions/runs/49451376761/job/152225475355#step:6:12) reports version `0.1.0`, build `5`, ID `com.sorin.photokin`, unsigned arm64 iPhoneOS and an app bundle containing the executable, Info.plist, PkgInfo, Assets.car and two generated icon PNGs. The IPA SHA-256 is `52ae77d6ce00919070ae64280dfa9f02c2ab32bf54e6bc52e1ac84cbf8bc2242`. |
 | iPhone 18 Pro | Unverified. Check pairing, signing, first launch, tab navigation, inscriptions, installed ID, update and refresh on the actual device. |
+
+### Earlier CI attempts
+
+[Run 1](https://github.com/plonzari/PhotoKin/actions/runs/49444109567/job/152200675308#step:7:12) passed simulator tests and rejected a generated iPad icon during packaging. [Run 2](https://github.com/plonzari/PhotoKin/actions/runs/49447604164) revealed a built `UIDeviceFamily` of `[1, 2]`. [Run 3](https://github.com/plonzari/PhotoKin/actions/runs/49448925496) still generated that icon after moving the setting to the app target. [Run 4](https://github.com/plonzari/PhotoKin/actions/runs/49449223102) verified the package with `UIDeviceFamily = [1]`, then Xcode timed out launching the app in the UI test. The same revision passed all checks on a fresh runner in run 5.
 
 ### Remaining M1 steps
 
-1. Push the package correction and observe the resulting [Actions run](https://github.com/plonzari/PhotoKin/actions). Record the link, exact commit, toolchain, test totals and artifact name or precise failure. Review the packaged file list and checksum before local signing.
-2. Use a free Apple Account to [sign, install and verify](INSTALLATION.md#5-sign-over-usb-and-verify-the-phone). Sideloadly advertises iOS 27 support. Compatibility on the actual point release and retention of `com.sorin.photokin` remain open. Record the user's confirmation of all five tabs and both inscriptions.
-3. Confirm a [new build installs in place and retains Settings, then verify refresh](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed). Keep M1 open until CI and the hardware gates pass. M2 is the read-only library and browser after acceptance.
+1. Download build 5 and use a free Apple Account to [sign, install and verify](INSTALLATION.md#5-sign-over-usb-and-verify-the-phone). Sideloadly advertises iOS 27 support. Compatibility on the actual point release and retention of `com.sorin.photokin` remain open. Record the user's confirmation of all five tabs and both inscriptions.
+2. Confirm a [new build installs in place and retains Settings, then verify refresh](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed).
+3. Confirm repository visibility with the owner. The intended visibility is public. Keep M1 open until delivery and hardware acceptance. M2 is the read-only library and browser after acceptance.
 
 ## M0 evidence
 
