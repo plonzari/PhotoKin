@@ -110,3 +110,28 @@ jobs:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
           printf '\n[Download experimental IPA ZIP](%s)\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  archive:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Preserve tested unsigned bytes as a prerelease
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -n "PhotoKin-unsigned-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          sha256sum --check PhotoKin-unsigned.ipa.sha256
+          version=$(jq -er .version build.json)
+          hash=$(sha256sum PhotoKin-unsigned.ipa | cut -d' ' -f1)
+          jq -e --arg hash "$hash" '.sha256 == $hash and .commit == env.GITHUB_SHA and .build == env.GITHUB_RUN_NUMBER and .attempt == env.GITHUB_RUN_ATTEMPT' build.json
+          gh release create "experimental-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Experimental $version ($GITHUB_RUN_NUMBER) · attempt $GITHUB_RUN_ATTEMPT" \
+            --notes "Commit $GITHUB_SHA. Simulator tests and unsigned device build passed. No device validation. Sign locally. https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID" \
+            PhotoKin-unsigned.ipa PhotoKin-unsigned.ipa.sha256 build.json

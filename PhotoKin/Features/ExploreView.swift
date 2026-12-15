@@ -5,7 +5,14 @@ import UIKit
 
 struct ExploreView: View {
     let library: PhotoLibrary
+    var initialMode: SearchMode = .visual
+    var title: String = "Explore"
     @State private var path: [LibraryPhoto] = []
+    @State private var showingDateFilter = false
+    @State private var startDate = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
+    @State private var endDate = Date()
+    @State private var filterByDate = false
+    @State private var selectedAlbumID: String?
     @Environment(\.openURL) private var openURL
 
     private let columns = [GridItem(.adaptive(minimum: 94), spacing: 10, alignment: .top)]
@@ -30,9 +37,70 @@ struct ExploreView: View {
                     ContentUnavailableView("Photos unavailable", systemImage: "photo")
                 }
             }
-            .navigationTitle("Explore")
+            .navigationTitle(title)
+            .toolbar {
+                if library.access == .authorized || library.access == .limited {
+                    Button("Filters", systemImage: "line.3.horizontal.decrease.circle") {
+                        filterByDate = library.dateRange != nil
+                        selectedAlbumID = library.albumID
+                        if let range = library.dateRange {
+                            startDate = range.start
+                            endDate = range.end.addingTimeInterval(-1)
+                        }
+                        showingDateFilter = true
+                    }
+                }
+            }
+            .sheet(isPresented: $showingDateFilter) {
+                NavigationStack {
+                    Form {
+                        if library.access == .authorized {
+                            Picker("Album", selection: $selectedAlbumID) {
+                                Text("All photos").tag(String?.none)
+                                ForEach(library.albums) { album in
+                                    Text(album.title).tag(Optional(album.id))
+                                }
+                            }
+                        }
+                        Toggle("Filter by date", isOn: $filterByDate)
+                        if filterByDate {
+                            DatePicker("From", selection: $startDate, displayedComponents: .date)
+                            DatePicker("Through", selection: $endDate, displayedComponents: .date)
+                        }
+                        if filterByDate && PhotoDateRange(from: startDate, through: endDate) == nil {
+                            Text("The start date must be on or before the end date.")
+                                .foregroundStyle(.secondary)
+                        }
+                        if filterByDate {
+                            Text("Photos without a capture date are excluded when a date filter is active.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .navigationTitle("Filters")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { showingDateFilter = false }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Apply") {
+                                let range = filterByDate ? PhotoDateRange(from: startDate, through: endDate) : nil
+                                library.setFilters(dateRange: range, albumID: selectedAlbumID)
+                                showingDateFilter = false
+                            }
+                            .disabled(filterByDate && PhotoDateRange(from: startDate, through: endDate) == nil)
+                        }
+                        ToolbarItem(placement: .bottomBar) {
+                            Button("Clear filters") {
+                                library.setFilters(dateRange: nil, albumID: nil)
+                                showingDateFilter = false
+                            }
+                        }
+                    }
+                }
+            }
             .navigationDestination(for: LibraryPhoto.self) { photo in
-                PhotoSearchView(library: library, seed: photo)
+                PhotoSearchView(library: library, seed: photo, initialMode: initialMode)
             }
             .onChange(of: library.revision) { path.removeAll() }
         }
@@ -54,6 +122,15 @@ struct ExploreView: View {
     private var browser: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if library.dateRange != nil {
+                    Label("Date filter active", systemImage: "calendar")
+                        .font(.footnote)
+                }
+                if let albumID = library.albumID {
+                    Label(library.albums.first(where: { $0.id == albumID })?.title ?? "Album unavailable",
+                          systemImage: "folder")
+                        .font(.footnote)
+                }
                 if library.access == .limited {
                     Button("Manage selected photos", systemImage: "photo.badge.plus", action: manageLimitedAccess)
                     Text("Only selected photos are available. Albums require full Photos access.")
@@ -65,7 +142,9 @@ struct ExploreView: View {
                     ContentUnavailableView(
                         "No photos to browse",
                         systemImage: "photo",
-                        description: Text("Add photos to Apple Photos or share more of your library with PhotoKin.")
+                        description: Text(library.dateRange == nil && library.albumID == nil
+                            ? "Add photos to Apple Photos or share more of your library with PhotoKin."
+                            : "No accessible photos match the selected filters.")
                     )
                 } else {
                     Text("Tap a photo to find similar ones.")

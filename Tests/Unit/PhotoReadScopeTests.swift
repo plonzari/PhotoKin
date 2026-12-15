@@ -7,6 +7,20 @@ import UIKit
 @MainActor
 struct PhotoReadScopeTests {
     @Test
+    func dateFilterUsesInclusiveCalendarDaysAndExcludesUnknownDates() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let day = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 15)))
+        let nextDay = try #require(calendar.date(byAdding: .day, value: 1, to: day))
+        let range = try #require(PhotoDateRange(from: day, through: day, calendar: calendar))
+        #expect(range.includes(day))
+        #expect(range.includes(nextDay.addingTimeInterval(-1)))
+        #expect(!range.includes(nextDay))
+        #expect(!range.includes(nil))
+        #expect(PhotoDateRange(from: nextDay, through: day, calendar: calendar) == nil)
+    }
+
+    @Test
     func foregroundKeepsFullAccessScopeWhenUnchanged() {
         let reader = DelayedReader()
         reader.authorization = .authorized
@@ -31,6 +45,30 @@ struct PhotoReadScopeTests {
         reader.authorization = .denied
         library.revalidateOnForeground()
         #expect(library.photos.isEmpty)
+    }
+
+    @Test
+    func staleSeedIndexDoesNotSearchAroundADifferentPhoto() throws {
+        let reader = DelayedReader()
+        let library = makeLibrary(reader)
+        let original = try #require(library.photos.first)
+        reader.ids = ["other", "seed"]
+        #expect(library.candidates(for: original).isEmpty)
+    }
+
+    @Test(arguments: [0, 119, 120, 121, 201, 202])
+    func pagingAndCandidateWindowRespectLibraryBounds(total: Int) throws {
+        let reader = DelayedReader()
+        reader.ids = (0..<total).map { "photo-\($0)" }
+        let library = makeLibrary(reader)
+        #expect(library.count == total)
+        #expect(library.photos.count == min(total, PhotoLibrary.pageSize))
+        library.showOlderPhotos()
+        #expect(library.photos.count == min(total, PhotoLibrary.pageSize * 2))
+        guard let seed = library.photos.first else { return }
+        let candidates = library.candidates(for: seed)
+        #expect(candidates.count == min(max(total - 1, 0), PhotoLibrary.searchLimit))
+        #expect(!candidates.contains { $0.id == seed.id })
     }
 
     @Test(arguments: [
@@ -103,6 +141,26 @@ struct PhotoReadScopeTests {
         #expect(!local.download)
         reader.deliver(local, .image(UIImage()))
         guard case .image = await retry.value else { Issue.record("Expected an offline preview"); return }
+    }
+
+    @Test
+    func changingFiltersCancelsAndRejectsAnInFlightImage() async throws {
+        let reader = DelayedReader()
+        let library = makeLibrary(reader)
+        let photo = try #require(library.photos.first)
+        let original = library.scope
+        let load = Task { await library.image(for: photo, size: 336, in: original) }
+        let request = await reader.nextRequest()
+        let day = Date(timeIntervalSince1970: 1_700_000_000)
+        let range = try #require(PhotoDateRange(from: day, through: day))
+        library.setFilters(dateRange: range, albumID: nil)
+        reader.deliver(request, .image(UIImage()))
+        guard case .invalidated = await load.value else {
+            Issue.record("An image from the previous filter scope was accepted")
+            return
+        }
+        #expect(reader.cancelledAtDelivery == [true])
+        #expect(library.photos.isEmpty)
     }
 
     @Test(arguments: [false, true])
@@ -235,9 +293,9 @@ private final class DelayedReader: PhotoLibraryReading {
     private var waiter: CheckedContinuation<Void, Never>?
 
     func requestAuthorization() async {}
-    func reload() -> Int {
+    func reload(dateRange: PhotoDateRange?, albumID: String?) -> Int {
         hasPendingChange = false
-        return ids.count
+        return dateRange == nil && albumID == nil ? ids.count : 0
     }
 
     func photos(in range: Range<Int>) -> [LibraryPhoto] {

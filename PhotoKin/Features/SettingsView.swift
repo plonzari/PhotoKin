@@ -17,7 +17,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Photo library")
                 } footer: {
-                    Text("iCloud downloads can use cellular data. Comparisons run on this iPhone. PhotoKin only reads your library.")
+                    Text("iCloud downloads can use cellular data. Comparisons run on this iPhone. Photo removal requires your review and confirmation.")
                 }
 
                 NavigationLink("About") {

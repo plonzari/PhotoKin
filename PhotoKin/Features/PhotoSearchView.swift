@@ -6,15 +6,29 @@ struct PhotoSearchView: View {
     let seed: LibraryPhoto
 
     @AppStorage("visualSimilarityThreshold") private var threshold = 0.45
+    @AppStorage("momentSimilarityThreshold") private var momentThreshold = 0.45
+    @AppStorage("subjectSimilarityThreshold") private var subjectThreshold = 0.45
+    @AppStorage("appearanceSimilarityThreshold") private var appearanceThreshold = 0.7
+    @State private var mode: SearchMode
     @State private var request: PhotoSearchRequest?
     @State private var search = PhotoSearch()
     @State private var initialRevision: Int
 
-    init(library: PhotoLibrary, seed: LibraryPhoto) {
+    init(library: PhotoLibrary, seed: LibraryPhoto, initialMode: SearchMode = .visual) {
         self.library = library
         self.seed = seed
-        _request = State(initialValue: PhotoSearchRequest(scope: library.scope))
+        _mode = State(initialValue: initialMode)
+        _request = State(initialValue: PhotoSearchRequest(scope: library.scope, mode: initialMode))
         _initialRevision = State(initialValue: library.revision)
+    }
+
+    private var currentThreshold: Binding<Double> {
+        switch mode {
+        case .visual: $threshold
+        case .moment: $momentThreshold
+        case .subject: $subjectThreshold
+        case .appearance: $appearanceThreshold
+        }
     }
 
     var body: some View {
@@ -32,17 +46,23 @@ struct PhotoSearchView: View {
         .task(id: activeRequest) {
             guard let activeRequest else { return }
             await search.run(activeRequest, seed: seed, library: library) { image in
-                try? await VisualSimilarity.feature(for: image)
+                try? await SearchModes.feature(for: image, mode: activeRequest.mode)
             } score: { reference, comparison in
-                guard let distance = try? reference.distance(to: comparison) else { return nil }
-                return VisualSimilarity.score(forDistance: distance)
+                SearchModes.similarity(reference, comparison)
             }
+        }
+        .onChange(of: mode) { _, selectedMode in
+            request = PhotoSearchRequest(scope: library.scope, mode: selectedMode)
         }
     }
 
     private func searchList(in scope: PhotoReadScope) -> some View {
         List {
             Section {
+                Picker("Mode", selection: $mode) {
+                    ForEach(SearchMode.allCases) { mode in Text(mode.rawValue).tag(mode) }
+                }
+                .pickerStyle(.segmented)
                 NavigationLink {
                     PhotoPreview(library: library, photo: seed)
                 } label: {
@@ -52,25 +72,26 @@ struct PhotoSearchView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Similarity")
                         .font(.headline)
-                    Slider(value: $threshold, in: 0...1, step: 0.05) {
+                    Slider(value: currentThreshold, in: 0...1, step: 0.05) {
                         Text("Minimum similarity")
                     } minimumValueLabel: {
                         Text("Broader").font(.caption)
                     } maximumValueLabel: {
                         Text("Stricter").font(.caption)
                     }
-                    .accessibilityValue(threshold.formatted(.percent))
-                    Text("Minimum score \(threshold.formatted(.percent))")
+                    .accessibilityValue(currentThreshold.wrappedValue.formatted(.percent))
+                    Text("Minimum score \(currentThreshold.wrappedValue.formatted(.percent))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("Compares with up to \(PhotoLibrary.searchLimit) photos nearest this photo in date order. Scores indicate relative visual similarity.")
+                Text("Compares all accessible photos in the current filters and shows up to \(PhotoSearch.resultLimit) highest scores. Scores indicate relative similarity.")
             }
 
             Section("Matches") {
-                if search.request?.scope == scope {
-                    let ranked = VisualSimilarity.ranked(search.matches, threshold: threshold)
+                if search.request?.scope == scope && search.request?.mode == mode &&
+                    (request == nil || search.request == request) {
+                    let ranked = VisualSimilarity.ranked(search.matches, threshold: currentThreshold.wrappedValue)
                     searchStatus(scope: scope, hasMatches: !ranked.isEmpty)
                     if search.cloudCount > 0 {
                         Text("\(search.cloudCount) photos require iCloud downloads.")
@@ -84,9 +105,9 @@ struct PhotoSearchView: View {
                     }
                     ForEach(ranked) { match in
                         NavigationLink {
-                            PhotoPreview(library: library, photo: match.photo)
+                            PhotoPreview(library: library, photo: match.photo, comparison: seed)
                         } label: {
-                            photoRow(match.photo, title: "Match score \(match.score.formatted(.percent.precision(.fractionLength(1))))")
+                            photoRow(match.photo, title: "Match score \(VisualSimilarity.displayedScore(match.score).formatted(.percent.precision(.fractionLength(1))))")
                         }
                         .accessibilityIdentifier(match.photo.title.map { "similar-photo-result-\($0)" } ?? "similar-photo-result")
                     }
@@ -134,7 +155,7 @@ struct PhotoSearchView: View {
     }
 
     private func searchButton(in scope: PhotoReadScope) -> some View {
-        Button("Search again") { request = PhotoSearchRequest(scope: scope) }
+        Button("Search again") { request = PhotoSearchRequest(scope: scope, mode: mode) }
     }
 
     private func photoRow(_ photo: LibraryPhoto, title: String) -> some View {
@@ -161,13 +182,19 @@ struct PhotoSearchView: View {
 private struct PhotoPreview: View {
     let library: PhotoLibrary
     let photo: LibraryPhoto
+    let comparison: LibraryPhoto?
     @State private var requestedScope: PhotoReadScope
     @State private var initialRevision: Int
     @State private var loaded: (scope: PhotoReadScope, result: PhotoImageResult)?
+    @State private var zoom: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @GestureState private var zoomGesture: CGFloat = 1
+    @GestureState private var dragGesture: CGSize = .zero
 
-    init(library: PhotoLibrary, photo: LibraryPhoto) {
+    init(library: PhotoLibrary, photo: LibraryPhoto, comparison: LibraryPhoto? = nil) {
         self.library = library
         self.photo = photo
+        self.comparison = comparison
         _requestedScope = State(initialValue: library.scope)
         _initialRevision = State(initialValue: library.revision)
     }
@@ -189,6 +216,16 @@ private struct PhotoPreview: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Photo")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let comparison {
+                NavigationLink("Compare") {
+                    PhotoComparison(library: library, first: comparison, second: photo)
+                }
+                NavigationLink("Review removal") {
+                    PhotoRemovalReview(library: library, photo: photo)
+                }
+            }
+        }
         .task(id: activeScope) {
             guard let activeScope else { return }
             let result = await library.image(for: photo, size: 1600, fit: true, in: activeScope)
@@ -202,14 +239,152 @@ private struct PhotoPreview: View {
     private func preview(_ result: PhotoImageResult) -> some View {
         switch result {
         case let .image(image):
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .accessibilityLabel("Photo preview")
+            GeometryReader { geometry in
+                let scale = min(5, max(1, zoom * zoomGesture))
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .scaleEffect(scale)
+                    .offset(x: offset.width + dragGesture.width, y: offset.height + dragGesture.height)
+                    .gesture(
+                        MagnifyGesture()
+                            .updating($zoomGesture) { value, state, _ in state = value.magnification }
+                            .onEnded { value in
+                                zoom = min(5, max(1, zoom * value.magnification))
+                                if zoom == 1 { offset = .zero }
+                            }
+                    )
+                    .simultaneousGesture(
+                        DragGesture()
+                            .updating($dragGesture) { value, state, _ in
+                                if zoom > 1 { state = value.translation }
+                            }
+                            .onEnded { value in
+                                let maxX = geometry.size.width * (zoom - 1) / 2
+                                let maxY = geometry.size.height * (zoom - 1) / 2
+                                offset = CGSize(
+                                    width: min(maxX, max(-maxX, offset.width + value.translation.width)),
+                                    height: min(maxY, max(-maxY, offset.height + value.translation.height))
+                                )
+                            }
+                    )
+                    .onTapGesture(count: 2) {
+                        zoom = zoom == 1 ? 2 : 1
+                        offset = .zero
+                    }
+                    .accessibilityLabel("Photo preview")
+                    .accessibilityValue("Zoom \(Int(zoom * 100)) percent")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: zoom = min(5, zoom + 1)
+                        case .decrement:
+                            zoom = max(1, zoom - 1)
+                            if zoom == 1 { offset = .zero }
+                        @unknown default: break
+                        }
+                    }
+            }
+            .clipped()
         case .cloudUnavailable:
             ContentUnavailableView("Preview requires iCloud downloads", systemImage: "icloud")
         case .unavailable, .invalidated, .cancelled:
             ContentUnavailableView("Preview unavailable", systemImage: "photo")
         }
+    }
+}
+
+struct PhotoRemovalReview: View {
+    let library: PhotoLibrary
+    let photo: LibraryPhoto
+    @AppStorage("protectFavorites") private var protectFavorites = true
+    @State private var deletion = PhotoDeletion()
+    @State private var confirming = false
+    @State private var reviewedScope: PhotoReadScope
+
+    init(library: PhotoLibrary, photo: LibraryPhoto) {
+        self.library = library
+        self.photo = photo
+        _reviewedScope = State(initialValue: library.scope)
+    }
+
+    var body: some View {
+        List {
+            if library.scope == reviewedScope && deletion.state != .deleted {
+                Section("Photo selected for removal") {
+                    HStack {
+                        PhotoThumbnail(library: library, photo: photo)
+                            .frame(width: 100, height: 100)
+                        VStack(alignment: .leading) {
+                            if let date = photo.date {
+                                Text(date, format: .dateTime.year().month().day().hour().minute())
+                            }
+                            if photo.isFavorite {
+                                Label("Favorite", systemImage: "heart.fill")
+                            }
+                        }
+                    }
+                    Text("Deleting this photo can remove it from iCloud Photos and your other devices. Live Photos and burst items may contain more than one component.")
+                        .font(.footnote)
+                    if protectFavorites && photo.isFavorite {
+                        Text("Favorites are protected in Settings.")
+                            .foregroundStyle(.secondary)
+                    }
+                    if photo.modificationDate == nil {
+                        Text("This photo cannot be verified for removal.")
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Delete photo", role: .destructive) { confirming = true }
+                        .disabled(deletion.state != .ready || (protectFavorites && photo.isFavorite) || photo.modificationDate == nil)
+                }
+            }
+            switch deletion.state {
+            case .submitting: ProgressView("Requesting deletion")
+            case .deleted: Text("Photo deleted.")
+            case .failed: Text("Photo was not deleted. Return to the library and review it again.")
+            case .ready:
+                if library.scope != reviewedScope {
+                    Text("Photos access or the library changed. Return and review the photo again.")
+                }
+            }
+        }
+        .navigationTitle("Review removal")
+        .confirmationDialog("Delete this photo?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Delete photo", role: .destructive) {
+                Task {
+                    await deletion.confirm(photo, scope: reviewedScope, library: library, protectFavorites: protectFavorites)
+                }
+            }
+        } message: {
+            Text("This may also delete the photo from iCloud and your other devices.")
+        }
+    }
+}
+
+private struct PhotoComparison: View {
+    let library: PhotoLibrary
+    let first: LibraryPhoto
+    let second: LibraryPhoto
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack {
+                Text("Selected").font(.caption)
+                PhotoPreview(library: library, photo: first)
+                NavigationLink("Review removal") {
+                    PhotoRemovalReview(library: library, photo: first)
+                }
+            }
+            VStack {
+                Text("Match").font(.caption)
+                PhotoPreview(library: library, photo: second)
+                NavigationLink("Review removal") {
+                    PhotoRemovalReview(library: library, photo: second)
+                }
+            }
+        }
+        .padding(.horizontal)
+        .navigationTitle("Compare")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

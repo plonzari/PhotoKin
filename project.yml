@@ -19,7 +19,7 @@ targets:
       properties:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        NSPhotoLibraryUsageDescription: PhotoKin reads the photos you allow to show them and find similar images on this iPhone.
+        NSPhotoLibraryUsageDescription: PhotoKin reads the photos you allow to show them and find similar images on this iPhone. PhotoKin can delete a photo only after you review and confirm removal.
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
     settings:
       base:

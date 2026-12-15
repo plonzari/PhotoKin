@@ -4,12 +4,19 @@ import UIKit
 
 struct PhotoSearchRequest: Equatable {
     let scope: PhotoReadScope
+    let mode: SearchMode
     let id = UUID()
+
+    init(scope: PhotoReadScope, mode: SearchMode = .visual) {
+        self.scope = scope
+        self.mode = mode
+    }
 }
 
 @MainActor
 @Observable
 final class PhotoSearch {
+    static let resultLimit = 500
     enum Phase: Equatable {
         case searching, finished, stopped, empty, seedUnavailable, seedInCloud
     }
@@ -41,8 +48,12 @@ final class PhotoSearch {
         completedCount = 0
         cloudCount = 0
         unavailableCount = 0
-        let candidates = library.candidates(for: seed)
-        candidateCount = candidates.count
+        guard library.containsCurrentSeed(seed) else {
+            phase = .seedUnavailable
+            return
+        }
+        let inventoryCount = library.count
+        candidateCount = max(0, inventoryCount - 1)
 
         func isCurrent() -> Bool {
             self.request == request && phase == .searching && !Task.isCancelled && library.isCurrent(scope)
@@ -54,7 +65,7 @@ final class PhotoSearch {
             }
         }
 
-        guard !candidates.isEmpty else {
+        guard candidateCount > 0 else {
             phase = .empty
             return
         }
@@ -78,25 +89,46 @@ final class PhotoSearch {
             return
         }
 
-        for photo in candidates {
+        for start in stride(from: 0, to: inventoryCount, by: PhotoLibrary.pageSize) {
             guard isCurrent() else { return }
-            let result = await library.image(for: photo, size: 384, fit: true, in: scope)
-            guard isCurrent() else { return }
-            switch result {
-            case let .image(image):
-                let comparison = await feature(image)
+            let candidates = library.searchPage(start: start, excluding: seed.id)
+            for photo in candidates {
                 guard isCurrent() else { return }
-                if let comparison, let similarity = score(reference, comparison) {
-                    matches.append(PhotoMatch(photo: photo, score: similarity))
-                } else {
-                    unavailableCount += 1
+                let result = await library.image(for: photo, size: 384, fit: true, in: scope)
+                guard isCurrent() else { return }
+                switch result {
+                case let .image(image):
+                    let comparison = await feature(image)
+                    guard isCurrent() else { return }
+                    if let comparison, let similarity = score(reference, comparison) {
+                        let adjusted = SearchModes.adjusted(similarity, mode: request.mode, first: seed, second: photo)
+                        retain(PhotoMatch(photo: photo, score: adjusted))
+                    } else {
+                        unavailableCount += 1
+                    }
+                case .unavailable: unavailableCount += 1
+                case .cloudUnavailable: cloudCount += 1
+                case .invalidated, .cancelled: return
                 }
-            case .unavailable: unavailableCount += 1
-            case .cloudUnavailable: cloudCount += 1
-            case .invalidated, .cancelled: return
+                completedCount += 1
             }
-            completedCount += 1
         }
         phase = .finished
+    }
+
+    private func retain(_ match: PhotoMatch) {
+        guard matches.count == Self.resultLimit else {
+            matches.append(match)
+            return
+        }
+        guard let worst = matches.indices.min(by: { a, b in
+            matches[a].score == matches[b].score
+                ? matches[a].id > matches[b].id
+                : matches[a].score < matches[b].score
+        }) else { return }
+        if match.score > matches[worst].score ||
+            (match.score == matches[worst].score && match.id < matches[worst].id) {
+            matches[worst] = match
+        }
     }
 }

@@ -10,6 +10,10 @@ struct PhotoMatch: Identifiable {
 }
 
 enum VisualSimilarity {
+    static func displayedScore(_ score: Double) -> Double {
+        (score * 1_000).rounded(.down) / 1_000
+    }
+
     static func score(forDistance distance: Double) -> Double? {
         guard distance.isFinite, distance >= 0 else { return nil }
         // Distances this small round to 100% and can arise from numerical variation.
@@ -29,7 +33,7 @@ enum VisualSimilarity {
         return try await GenerateImageFeaturePrintRequest().perform(on: pixels, orientation: orientation(of: image))
     }
 
-    private static func orientation(of image: UIImage) -> CGImagePropertyOrientation {
+    static func orientation(of image: UIImage) -> CGImagePropertyOrientation {
         switch image.imageOrientation {
         case .up: .up
         case .down: .down

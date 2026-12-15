@@ -1,21 +1,48 @@
 import Foundation
+import CoreLocation
 import Observation
 import Photos
 import UIKit
 import os
 
-struct LibraryPhoto: Identifiable, Hashable, Sendable {
+struct LibraryPhoto: Identifiable, Hashable, Sendable, Codable {
     let id: String
     let index: Int
     let date: Date?
     let isFavorite: Bool
     var title: String? = nil
+    var modificationDate: Date? = nil
+    var latitude: Double? = nil
+    var longitude: Double? = nil
 }
 
 struct PhotoReadScope: Hashable, Sendable {
     let revision: Int
     let policyRevision: Int
     let allowsDownloads: Bool
+}
+
+struct PhotoDateRange: Equatable {
+    let start: Date
+    let end: Date
+
+    init?(from: Date, through: Date, calendar: Calendar = .current) {
+        let first = calendar.startOfDay(for: from)
+        let last = calendar.startOfDay(for: through)
+        guard first <= last, let nextDay = calendar.date(byAdding: .day, value: 1, to: last) else { return nil }
+        start = first
+        end = nextDay
+    }
+
+    func includes(_ date: Date?) -> Bool {
+        guard let date else { return false }
+        return date >= start && date < end
+    }
+}
+
+struct LibraryAlbum: Identifiable, Hashable {
+    let id: String
+    let title: String
 }
 
 enum PhotoImageResult: Sendable {
@@ -32,13 +59,15 @@ protocol PhotoLibraryReading: AnyObject {
     var hasPendingChange: Bool { get }
     var onChange: (@MainActor () -> Void)? { get set }
     func requestAuthorization() async
-    func reload() -> Int
+    func albums() -> [LibraryAlbum]
+    func reload(dateRange: PhotoDateRange?, albumID: String?) -> Int
     func photos(in range: Range<Int>) -> [LibraryPhoto]
     func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> PhotoImageResult
 }
 
 extension PhotoLibraryReading {
     var hasPendingChange: Bool { false }
+    func albums() -> [LibraryAlbum] { [] }
 }
 
 @MainActor
@@ -57,6 +86,9 @@ final class PhotoLibrary {
     private(set) var photos: [LibraryPhoto] = []
     private(set) var count = 0
     private(set) var revision = 0
+    private(set) var dateRange: PhotoDateRange?
+    private(set) var albums: [LibraryAlbum] = []
+    private(set) var albumID: String?
 
     init(reader: any PhotoLibraryReading, defaults: UserDefaults = .standard) {
         self.reader = reader
@@ -90,6 +122,13 @@ final class PhotoLibrary {
         reload()
     }
 
+    func setFilters(dateRange range: PhotoDateRange?, albumID: String?) {
+        guard dateRange != range || self.albumID != albumID else { return }
+        dateRange = range
+        self.albumID = albumID
+        reload()
+    }
+
     func revalidateOnForeground() {
         let currentAccess = reader.authorization
         if currentAccess == .limited || currentAccess != access || reader.hasPendingChange {
@@ -102,7 +141,9 @@ final class PhotoLibrary {
         cancelImageTasks()
         let visibleCount = max(photos.count, Self.pageSize)
         access = reader.authorization
-        let accessibleCount = reader.reload()
+        albums = access == .authorized ? reader.albums() : []
+        if access != .authorized { albumID = nil }
+        let accessibleCount = reader.reload(dateRange: dateRange, albumID: albumID)
         count = access == .authorized || access == .limited ? accessibleCount : 0
         photos = reader.photos(in: 0..<min(visibleCount, count))
     }
@@ -112,11 +153,25 @@ final class PhotoLibrary {
         photos += reader.photos(in: start..<min(start + Self.pageSize, count))
     }
 
+    func containsCurrentSeed(_ photo: LibraryPhoto) -> Bool {
+        guard photo.index >= 0, photo.index < count else { return false }
+        return reader.photos(in: photo.index..<(photo.index + 1)).first?.id == photo.id
+    }
+
     func candidates(for photo: LibraryPhoto) -> [LibraryPhoto] {
-        guard photo.index >= 0, photo.index < count else { return [] }
+        guard containsCurrentSeed(photo) else { return [] }
         let length = min(count, Self.searchLimit + 1)
         let start = min(max(photo.index - length / 2, 0), count - length)
         return reader.photos(in: start..<(start + length)).filter { $0.id != photo.id }
+    }
+
+    func photoPage(start: Int) -> [LibraryPhoto] {
+        guard start >= 0, start < count else { return [] }
+        return reader.photos(in: start..<min(start + Self.pageSize, count))
+    }
+
+    func searchPage(start: Int, excluding photoID: String) -> [LibraryPhoto] {
+        photoPage(start: start).filter { $0.id != photoID }
     }
 
     func isCurrent(_ expected: PhotoReadScope) -> Bool {
@@ -172,7 +227,17 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
         _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
     }
 
-    func reload() -> Int {
+    func albums() -> [LibraryAlbum] {
+        guard authorization == .authorized else { return [] }
+        let collections = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil)
+        var albums: [LibraryAlbum] = []
+        collections.enumerateObjects { collection, _, _ in
+            albums.append(LibraryAlbum(id: collection.localIdentifier, title: collection.localizedTitle ?? "Untitled album"))
+        }
+        return albums.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    func reload(dateRange: PhotoDateRange?, albumID: String?) -> Int {
         pendingChange.withLock { $0 = false }
         let access = authorization
         guard access == .authorized || access == .limited else {
@@ -189,8 +254,24 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
             observesChanges = true
         }
         let options = PHFetchOptions()
+        options.includeAllBurstAssets = true
+        var predicates = [NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)]
+        if let dateRange {
+            predicates.append(NSPredicate(format: "creationDate >= %@ AND creationDate < %@",
+                                          dateRange.start as NSDate, dateRange.end as NSDate))
+        }
+        options.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        assets = PHAsset.fetchAssets(with: .image, options: options)
+        if let albumID {
+            guard access == .authorized,
+                  let album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumID], options: nil).firstObject else {
+                assets = nil
+                return 0
+            }
+            assets = PHAsset.fetchAssets(in: album, options: options)
+        } else {
+            assets = PHAsset.fetchAssets(with: .image, options: options)
+        }
         return assets?.count ?? 0
     }
 
@@ -202,7 +283,10 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
                 id: asset.localIdentifier,
                 index: index,
                 date: asset.creationDate,
-                isFavorite: asset.isFavorite
+                isFavorite: asset.isFavorite,
+                modificationDate: asset.modificationDate,
+                latitude: asset.location?.coordinate.latitude,
+                longitude: asset.location?.coordinate.longitude
             )
         }
     }
@@ -210,8 +294,10 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
     func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> PhotoImageResult {
         let access = authorization
         guard !Task.isCancelled else { return .cancelled }
+        let fetchOptions = PHFetchOptions()
+        fetchOptions.includeAllBurstAssets = true
         guard access == .authorized || access == .limited,
-              let asset = PHAsset.fetchAssets(withLocalIdentifiers: [photo.id], options: nil).firstObject else {
+              let asset = PHAsset.fetchAssets(withLocalIdentifiers: [photo.id], options: fetchOptions).firstObject else {
             return .invalidated
         }
         let options = PHImageRequestOptions()
@@ -304,7 +390,9 @@ private final class SamplePhotoReader: PhotoLibraryReading {
 
     func requestAuthorization() async {}
 
-    func reload() -> Int { SampleLibrary.items.count }
+    func reload(dateRange: PhotoDateRange?, albumID: String?) -> Int {
+        dateRange == nil && albumID == nil ? SampleLibrary.items.count : 0
+    }
 
     func photos(in range: Range<Int>) -> [LibraryPhoto] {
         range.map { index in

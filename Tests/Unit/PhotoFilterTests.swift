@@ -1,0 +1,65 @@
+import Foundation
+import Photos
+import Testing
+import UIKit
+@testable import PhotoKin
+
+@MainActor
+struct PhotoFilterTests {
+    @Test
+    func filtersApplyBeforePagingAndSearch() throws {
+        let reader = FilterReader()
+        let defaults = UserDefaults(suiteName: "PhotoKinTests-\(UUID())")!
+        let library = PhotoLibrary(reader: reader, defaults: defaults)
+        library.reload()
+        #expect(library.count == 3)
+
+        let range = try #require(PhotoDateRange(from: reader.day, through: reader.day))
+        library.setFilters(dateRange: range, albumID: "album")
+        #expect(library.photos.map(\.id) == ["a", "b"])
+        let seed = try #require(library.photos.first)
+        #expect(library.candidates(for: seed).map(\.id) == ["b"])
+
+        reader.authorization = .limited
+        library.reload()
+        #expect(library.albumID == nil)
+        #expect(library.photos.map(\.id) == ["a", "b", "c"])
+    }
+}
+
+@MainActor
+private final class FilterReader: PhotoLibraryReading {
+    var authorization: PHAuthorizationStatus = .authorized
+    var onChange: (@MainActor () -> Void)?
+    let day = Date(timeIntervalSince1970: 1_700_000_000)
+    private var visible: [LibraryPhoto] = []
+
+    func requestAuthorization() async {}
+
+    func albums() -> [LibraryAlbum] {
+        [LibraryAlbum(id: "album", title: "Test album")]
+    }
+
+    func reload(dateRange: PhotoDateRange?, albumID: String?) -> Int {
+        let records = [
+            ("a", day, true),
+            ("b", day, true),
+            ("c", day, false)
+        ]
+        let selected = records.filter { item in
+            (dateRange?.includes(item.1) ?? true) && (albumID == nil || item.2)
+        }
+        visible = selected.enumerated().map { index, item in
+            LibraryPhoto(id: item.0, index: index, date: item.1, isFavorite: false)
+        }
+        return visible.count
+    }
+
+    func photos(in range: Range<Int>) -> [LibraryPhoto] {
+        Array(visible[range])
+    }
+
+    func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> PhotoImageResult {
+        .unavailable
+    }
+}

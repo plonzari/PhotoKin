@@ -23,6 +23,12 @@ import Testing
     #expect(VisualSimilarity.ranked(matches, threshold: 1).isEmpty)
 }
 
+@Test func displayedScoreDoesNotRoundUpToExcludedThreshold() {
+    #expect(VisualSimilarity.displayedScore(0.9998) == 0.999)
+    #expect(VisualSimilarity.displayedScore(1) == 1)
+    #expect(VisualSimilarity.displayedScore(0.4499) == 0.449)
+}
+
 private func samplePhoto(_ id: String) -> LibraryPhoto {
     LibraryPhoto(id: id, index: 0, date: nil, isFavorite: false)
 }
