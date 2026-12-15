@@ -19,8 +19,7 @@ def validate_app(app, build_number):
     files = sorted(app.iterdir())
     compiled_icon_present = False
     for path in files:
-        # A universal icon catalog can emit an iPad icon for an iPhone-only app.
-        known_icon = re.fullmatch(r"AppIcon\d+x\d+(?:@[23]x)?(?:~(?:iphone|ipad))?\.png", path.name)
+        known_icon = re.fullmatch(r"AppIcon\d+x\d+(?:@[23]x)?(?:~iphone)?\.png", path.name)
         check(
             not path.is_symlink() and path.is_file() and (path.name in expected_files or known_icon),
             f"Unexpected app bundle entry: {path.name}",

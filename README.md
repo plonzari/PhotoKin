@@ -27,17 +27,13 @@ The [iOS workflow](.github/workflows/ios.yml) uses `xcode-27`, a standard arm64 
 1. The workflow runs on relevant pull requests and pushes to `main`, and supports manual dispatch. It uses `contents: read` and cancels superseded branch runs. Checkout v7.0.1 and upload-artifact v7.0.2 use their full release commit SHAs. Checkout does not persist credentials. The device job uses no signing secrets. [GitHub action pinning](https://docs.github.com/en/actions/reference/security/secure-use)
 2. It selects Xcode 27.2 via `DEVELOPER_DIR`, logs the runner image, Xcode build, Swift version, SDKs and simulators, then resolves an available iOS 27 iPhone by UDID. The selector prefers the 18 Pro, then the newest available runtime within that model preference.
 3. It verifies the published SHA-256 for XcodeGen 2.49.1, then generates the project from [project.yml](project.yml). The shared PhotoKin scheme builds the app and runs both test targets. The deployment floor is iOS 27.0, the device family is iPhone, and the app ID is `com.sorin.photokin`. CI uses the workflow run number as the bundle build number. [XcodeGen release](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1)
-4. It runs unit and UI tests in the simulator, then builds Release separately for generic **device** iOS. The workflow sets the simulator UDID and fresh build directories. Key macOS commands are below. [Apple Xcode CLI](https://developer.apple.com/documentation/xcode/xcode-command-line-tool-reference) · [Apple build settings](https://developer.apple.com/documentation/xcode/build-settings-reference)
+4. It builds Release for generic **device** iOS in a fresh build directory. The PhotoKin target sets its device family explicitly so the generated app targets iPhone. The workflow checks the device package before starting simulator tests. Key macOS commands are below. [Apple Xcode CLI](https://developer.apple.com/documentation/xcode/xcode-command-line-tool-reference) · [Apple build settings](https://developer.apple.com/documentation/xcode/build-settings-reference)
 
 ```bash
 set -euo pipefail
 xcodebuild -version
 xcodebuild -showsdks
 xcodegen generate --spec project.yml
-xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin \
-  -destination "platform=iOS Simulator,id=${SIMULATOR_UDID}" \
-  -resultBundlePath "$RUNNER_TEMP/PhotoKinTests.xcresult" \
-  -parallel-testing-enabled NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" test
 xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin \
   -configuration Release -destination 'generic/platform=iOS' \
   -derivedDataPath "$RUNNER_TEMP/DeviceBuild" \
@@ -47,7 +43,7 @@ xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin \
 ```
 
 5. The [packaging script](Scripts/package_ipa.py) stages the complete app under `Payload/PhotoKin.app`, zips it with executable permissions and unpacks it for verification. It checks the bundle and build identity, deployment floor, app icon, arm64 iPhoneOS Mach-O, explicit unsigned state and expected file list. It generates a SHA-256 file for the IPA.
-6. Only successful `main` pushes and manual `main` runs upload the IPA and checksum, for seven days. The result bundle and raw simulator diagnostics stay on the runner. Record the commit, run link, test totals and artifact name in [Progress](PROGRESS.md), then complete device acceptance separately. [Workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
+6. It runs the unit and UI tests against the selected simulator. Successful `main` pushes and manual `main` runs then upload the IPA and checksum for seven days. The result bundle and raw simulator diagnostics stay on the runner. Record the commit, run link, test totals and artifact name in [Progress](PROGRESS.md), then complete device acceptance separately. [Workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
 
 ## Get an IPA on Windows
 

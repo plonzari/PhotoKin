@@ -66,15 +66,6 @@ jobs:
           "$xcodegen" generate --spec project.yml
           xcodebuild -list -project PhotoKin.xcodeproj
 
-      - name: Run unit and UI tests
-        run: |
-          xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin -configuration Debug \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath "$RUNNER_TEMP/SimulatorBuild" \
-            -resultBundlePath "$RUNNER_TEMP/PhotoKinTests.xcresult" \
-            -parallel-testing-enabled NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" test
-          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/PhotoKinTests.xcresult"
-
       - name: Build unsigned Release for iPhone
         run: |
           xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin -configuration Release \
@@ -89,6 +80,15 @@ jobs:
             "$RUNNER_TEMP/DeviceBuild/Build/Products/Release-iphoneos/PhotoKin.app" \
             "$RUNNER_TEMP/PhotoKinArtifact" "$GITHUB_RUN_NUMBER"
           printf 'Revision `%s` · PhotoKin build `%s`\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run unit and UI tests
+        run: |
+          xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/SimulatorBuild" \
+            -resultBundlePath "$RUNNER_TEMP/PhotoKinTests.xcresult" \
+            -parallel-testing-enabled NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" test
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/PhotoKinTests.xcresult"
 
       - name: Upload unsigned IPA and SHA-256
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
