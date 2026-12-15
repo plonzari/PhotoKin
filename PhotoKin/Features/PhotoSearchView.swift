@@ -65,7 +65,7 @@ struct PhotoSearchView: View {
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("Compares with up to \(PhotoLibrary.searchLimit) photos nearest this photo in date order.")
+                Text("Compares with up to \(PhotoLibrary.searchLimit) photos nearest this photo in date order. Scores indicate relative visual similarity.")
             }
 
             Section("Matches") {
@@ -86,7 +86,7 @@ struct PhotoSearchView: View {
                         NavigationLink {
                             PhotoPreview(library: library, photo: match.photo)
                         } label: {
-                            photoRow(match.photo, title: "Match score \(match.score.formatted(.percent.precision(.fractionLength(0))))")
+                            photoRow(match.photo, title: "Match score \(match.score.formatted(.percent.precision(.fractionLength(1))))")
                         }
                         .accessibilityIdentifier(match.photo.title.map { "similar-photo-result-\($0)" } ?? "similar-photo-result")
                     }

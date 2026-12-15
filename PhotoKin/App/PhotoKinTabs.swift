@@ -70,7 +70,7 @@ struct PhotoKinTabs: View {
         }
         .task { library.reload() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { library.reload() }
+            if phase == .active { library.revalidateOnForeground() }
         }
     }
 }

@@ -90,6 +90,13 @@ final class PhotoLibrary {
         reload()
     }
 
+    func revalidateOnForeground() {
+        let currentAccess = reader.authorization
+        if currentAccess == .limited || currentAccess != access || reader.hasPendingChange {
+            reload()
+        }
+    }
+
     func reload() {
         revision += 1
         cancelImageTasks()

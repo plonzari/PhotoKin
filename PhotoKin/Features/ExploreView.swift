@@ -56,6 +56,9 @@ struct ExploreView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if library.access == .limited {
                     Button("Manage selected photos", systemImage: "photo.badge.plus", action: manageLimitedAccess)
+                    Text("Only selected photos are available. Albums require full Photos access.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 if library.photos.isEmpty {

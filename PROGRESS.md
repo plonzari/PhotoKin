@@ -8,6 +8,8 @@ The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKi
 
 ## R1 and release management
 
+- R2 work in progress for 0.2.2 keeps an unchanged full-access search open on foreground activation. Limited access and pending changes still trigger conservative revalidation. The browser explains limited scope and results identify scores as relative. Focused foreground tests cover unchanged full access, a pending change, limited selection changes and revocation. The remaining R2 tasks and all later milestones remain open. CI and hardware validation for this change are pending.
+
 - The [revised sequence](ROADMAP.md#revised-sequence-after-the-architecture-audit) starts with R0 device continuity in parallel with R1 invalidation. The next engineering task after R1 CI and the device baseline is R2 browser reliability, using GPT-6.2 Sol with high reasoning.
 - R1 shares the persisted iCloud switch across tabs. Photos scope and policy changes cancel pending image requests. Thumbnails, previews and search reject work from obsolete scopes, including analysis that returns late. A policy change clears previous matches and requires a deliberate search or preview restart.
 - The [public repository](https://github.com/plonzari/PhotoKin) uploads the successful development run's original IPA, checksum and build metadata. Stable promotion verifies the exact IPA against the run attempt and prepares a draft for review after owner confirmation.

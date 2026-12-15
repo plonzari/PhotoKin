@@ -6,6 +6,33 @@ import UIKit
 
 @MainActor
 struct PhotoReadScopeTests {
+    @Test
+    func foregroundKeepsFullAccessScopeWhenUnchanged() {
+        let reader = DelayedReader()
+        reader.authorization = .authorized
+        let library = makeLibrary(reader)
+        let original = library.scope
+        library.revalidateOnForeground()
+        #expect(library.scope == original)
+        reader.hasPendingChange = true
+        library.revalidateOnForeground()
+        #expect(library.scope != original)
+    }
+
+    @Test
+    func foregroundRevalidatesLimitedAccessAndRevocation() {
+        let reader = DelayedReader()
+        let library = makeLibrary(reader)
+        let original = library.scope
+        reader.ids = ["other"]
+        library.revalidateOnForeground()
+        #expect(library.scope != original)
+        #expect(library.photos.map(\.id) == ["other"])
+        reader.authorization = .denied
+        library.revalidateOnForeground()
+        #expect(library.photos.isEmpty)
+    }
+
     @Test(arguments: [
         PHAuthorizationStatus.limited, .authorized, .denied, .restricted
     ])

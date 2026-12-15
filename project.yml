@@ -25,7 +25,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sorin.photokin
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "0.2.1"
+        MARKETING_VERSION: "0.2.2"
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_KEY_CFBundleDisplayName: PhotoKin
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
