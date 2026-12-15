@@ -3,6 +3,7 @@ import Testing
 
 @Test func smallerDistancesYieldHigherSimilarity() throws {
     #expect(VisualSimilarity.score(forDistance: 0) == 1)
+    #expect(VisualSimilarity.score(forDistance: 0.0007) == 1)
     let near = try #require(VisualSimilarity.score(forDistance: 0.2))
     let far = try #require(VisualSimilarity.score(forDistance: 1.4))
     #expect(near > far)

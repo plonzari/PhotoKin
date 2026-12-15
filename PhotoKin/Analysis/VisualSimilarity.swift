@@ -12,6 +12,8 @@ struct PhotoMatch: Identifiable {
 enum VisualSimilarity {
     static func score(forDistance distance: Double) -> Double? {
         guard distance.isFinite, distance >= 0 else { return nil }
+        // Distances this small round to 100% and can arise from numerical variation.
+        if distance <= 0.001 { return 1 }
         return 1 / (1 + distance)
     }
 

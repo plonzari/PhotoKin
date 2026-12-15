@@ -74,7 +74,7 @@ struct PhotoSearchView: View {
                     } label: {
                         photoRow(match.photo, title: "Match score \(match.score.formatted(.percent.precision(.fractionLength(0))))")
                     }
-                    .accessibilityIdentifier("similar-photo-result")
+                    .accessibilityIdentifier(match.photo.title.map { "similar-photo-result-\($0)" } ?? "similar-photo-result")
                 }
             }
         }
