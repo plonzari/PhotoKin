@@ -20,7 +20,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\PhotoKin-unsigned.ipa
 Get-Content -LiteralPath .\PhotoKin-unsigned.ipa.sha256
 ```
 
-For stable, use [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) or [Download PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa). Downloads become available after the first stable publication. Download the corresponding `PhotoKin.ipa.sha256` from **Assets** and use the same commands with the stable filenames, or run `.\Scripts\Get-PhotoKin.ps1` from the repository. Older stable builds stay in [Releases](https://github.com/plonzari/PhotoKin/releases).
+For stable, use [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) or [Download PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa). Download the corresponding `PhotoKin.ipa.sha256` from **Assets** and use the same commands with the stable filenames, or run `.\Scripts\Get-PhotoKin.ps1` from the repository. Older stable builds stay in [Releases](https://github.com/plonzari/PhotoKin/releases).
 
 ## 3. Prepare the free Apple Account
 

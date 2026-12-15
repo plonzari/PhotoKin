@@ -53,7 +53,7 @@ For an experimental build, open [Actions → iOS](https://github.com/plonzari/Ph
 Get-FileHash -Algorithm SHA256 -LiteralPath .\PhotoKin-unsigned.ipa
 ```
 
-Stable downloads appear at [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) and [Download PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) after the first stable release is published. Find older builds in [Releases](https://github.com/plonzari/PhotoKin/releases). To download and verify the latest stable IPA in PowerShell, run `.\Scripts\Get-PhotoKin.ps1` from the checkout. Use `-Destination` if an IPA with the same filename already exists in Downloads.
+Get the stable build from [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) or [Download PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa). Find older builds in [Releases](https://github.com/plonzari/PhotoKin/releases). To download and verify the latest stable IPA in PowerShell, run `.\Scripts\Get-PhotoKin.ps1` from the checkout. Use `-Destination` if an IPA with the same filename already exists in Downloads.
 
 The normal cycle is to commit and push source, download the CI artifact, install it with Sideloadly, then [promote those exact bytes](INSTALLATION.md#7-promote-a-confirmed-iphone-build) after confirming the build on your iPhone. Save the original ZIP and hash before the artifact expires. The app version comes from `project.yml` and the build number from the iOS Actions run number. **Settings → About** shows both. Reruns keep the build number and get a new attempt number. Use the artifact URL and SHA-256 to distinguish them.
 

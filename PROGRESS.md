@@ -1,6 +1,6 @@
 # PhotoKin handoff
 
-**2026-12-15 · PhotoKin 0.2.1 build 13 passed CI · iPhone validation pending**
+**2026-12-15 · PhotoKin 0.2.1 build 13 · First stable release**
 
 ## Current state
 
@@ -10,12 +10,13 @@ The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKi
 
 - The [revised sequence](ROADMAP.md#revised-sequence-after-the-architecture-audit) starts with R0 device continuity in parallel with R1 invalidation. The next engineering task after R1 CI and the device baseline is R2 browser reliability, using GPT-6.2 Sol with high reasoning.
 - R1 shares the persisted iCloud switch across tabs. Photos scope and policy changes cancel pending image requests. Thumbnails, previews and search reject work from obsolete scopes, including analysis that returns late. A policy change clears previous matches and requires a deliberate search or preview restart.
-- The [public repository](https://github.com/plonzari/PhotoKin) had no tags and its [latest release endpoint](https://github.com/plonzari/PhotoKin/releases/latest) returned 404 when checked. The development workflow uploads the successful run's original IPA, checksum and build metadata. Stable promotion uses a separate owner-confirmed workflow, verifies the exact IPA against the run attempt and prepares a draft for review. The previous local proposal would automatically mark a CI build as Latest.
-- Local checks passed for the Windows downloader's checksum and overwrite handling, seven mocked promotion cases covering the original run attempt, checksum and tag, and Markdown links. GitHub registered the stable workflow. The live promotion remains pending owner confirmation.
+- The [public repository](https://github.com/plonzari/PhotoKin) uploads the successful development run's original IPA, checksum and build metadata. Stable promotion verifies the exact IPA against the run attempt and prepares a draft for review after owner confirmation.
+- Local checks passed for the Windows downloader's checksum and overwrite handling, seven mocked promotion cases covering the original run attempt, checksum and tag, and Markdown links. The [live promotion run](https://github.com/plonzari/PhotoKin/actions/runs/49621967454) prepared the verified draft.
 - [Run 12](https://github.com/plonzari/PhotoKin/actions/runs/49612908406) verified the unsigned iPhone package for `0.2.1` build `12` on `f3a0c37c9cc4e925c8ecc682c49893c2908d8f86` with Xcode 27.2. GitHub cancelled its simulator step when the follow-up revision superseded it. [Run 13 attempt 1](https://github.com/plonzari/PhotoKin/actions/runs/49613646906/attempts/1) ended before GitHub assigned a macOS runner.
 - [Run 13 attempt 2](https://github.com/plonzari/PhotoKin/actions/runs/49613646906/attempts/2) passed on `d28afdac405c24a75b693664c63870e13ffde90a`. Xcode 27.2 compiled the unsigned arm64 iPhone Release build. The iPhone 18 Pro simulator on iOS 27.2 passed 11 tests (15 cases including parameterized inputs), with zero failures and zero skips. Device package validation and artifact upload passed.
 - [PhotoKin-unsigned-13-2](https://github.com/plonzari/PhotoKin/actions/runs/49613646906/artifacts/16917572553) is the latest experimental build. The downloaded ZIP matched GitHub's archive digest. Its build manifest and IPA plist matched the commit, attempt, app identity, version and build. The unsigned IPA SHA-256 `e8dd6505faa7b79ad561bb7aec4ad6e2888601f2fbeb49b4e2e27cc94e7599f3` matched both the CI package log and included checksum. The artifact expires on December 22, 2026.
-- Open device checks include real Photos and iCloud behavior, in-place identity and preference continuity, and actual renewal. The first stable release remains pending owner confirmation of the exact IPA. [Device checklist](INSTALLATION.md#8-verify-photos-access-and-icloud-changes-on-iphone) · [Stable promotion](INSTALLATION.md#7-promote-a-confirmed-iphone-build)
+- The owner confirmed installing and testing this exact build on a physical iPhone 18 Pro and reported that it works. Specific Photos and iCloud scenarios, in-place installed identity and preference continuity, and signing renewal still need separate evidence. [Device checklist](INSTALLATION.md#8-verify-photos-access-and-icloud-changes-on-iphone)
+- Published [v0.2.1-build.13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) at the tested commit and verified the [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) redirect. Downloaded [PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) and checked its bytes against the original CI SHA-256 and the published checksum. [Stable promotion](INSTALLATION.md#7-promote-a-confirmed-iphone-build)
 
 ## PhotoKin 0.2.0
 
