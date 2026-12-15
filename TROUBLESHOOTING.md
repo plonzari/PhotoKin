@@ -18,6 +18,7 @@ For first setup, follow [Installation](INSTALLATION.md). Useful information for 
 | Package validation fails | Look in **Package and verify device IPA**. It reports incorrect plist values, unexpected bundle entries, executable mode, platform, deployment floor or signature errors. Pass the validator's error to Codex for review before using the package. |
 | Green run without an IPA artifact | Packaging runs on PRs, but downloadable artifacts are published from `main` pushes or manual `main` runs. Open the `main` run **Summary** and scroll to **Artifacts**. If the artifact expired, run the workflow again. |
 | Extracted files or checksum differ | Download the correct artifact and use **Extract All…** on the outer ZIP. Load the IPA from the extracted folder only after its hash matches. The signer needs the intact IPA, with a `.ipa` extension. |
+| Stable draft preparation stops after creating a tag or draft | Open [Releases](https://github.com/plonzari/PhotoKin/releases) while signed in as the owner. If a draft exists, verify its tag, notes and assets. Use **Edit release** to attach any missing file from your SHA-256-verified copy before publishing. If only the tag exists, rerun **Prepare stable release** with the same tested artifact. A tag at another commit requires investigation before promotion. |
 
 [GitHub Actions troubleshooting](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows) · [GitHub workflow logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs)
 
