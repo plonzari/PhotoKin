@@ -1,12 +1,12 @@
 # PhotoKin handoff
 
-**2026-12-15 · Read-only Photos and visual search compiled · Simulator validation pending**
+**2026-12-15 · PhotoKin 0.2.0 build 11 passed CI · Hardware library and search check pending**
 
 ## Current state
 
 The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKin](https://github.com/plonzari/PhotoKin). All six M0 documents were present as local files when M1 began. The first commit, `547e829ed4146c847bc6fbca8451f3926c40b0ff`, includes them and uses a GitHub `noreply` author address.
 
-## M1 work
+## PhotoKin 0.2.0
 
 The user moved read-only browsing, visual search and its adjustable threshold into one release while the original signing acceptance remains tracked below. Version `0.2.0` implements on-demand Photos permission, selected and full access, a paged gallery, image previews, and a single on-device Vision search over up to 200 accessible photos near the chosen seed in capture-date order. The threshold persists and filters computed matches immediately. Optional iCloud downloads start off. The source and unsigned bundle ID stay `com.sorin.photokin`.
 
@@ -15,6 +15,14 @@ The app implements no photo mutations. Separate search modes, date and album fil
 [Run 7](https://github.com/plonzari/PhotoKin/actions/runs/49488352551) found a missing PhotosUI import for the limited library picker. [Run 8](https://github.com/plonzari/PhotoKin/actions/runs/49488682179) built and validated the unsigned device package. The simulator reached the slider and failed to locate the expected match row. [Run 9](https://github.com/plonzari/PhotoKin/actions/runs/49490202054) built the device package again, then timed out launching the UI test. CI now boots the selected simulator before testing and the generated test scheme runs without attaching the debugger.
 
 [Run 10](https://github.com/plonzari/PhotoKin/actions/runs/49491683970) completed simulator startup and ran the search. The test's simulated drag set the cutoff to 100%, where the synthetic match was filtered out. The updated test moves the slider away from the endpoint and identifies the expected photo by name. Vision distances within 0.001 now map to a score of 100% to absorb small numerical variation.
+
+[Run 11](https://github.com/plonzari/PhotoKin/actions/runs/49492721505) passed on `b82e7ee8d4054d9c5883518b8e482a2d308fec82` using Xcode 27.2 and the iPhone 18 Pro simulator on iOS 27.2. Four tests passed, zero failed and zero were skipped. The UI test selected a synthetic photo, changed the threshold and found the known match. The unsigned arm64 iPhone Release build completed.
+
+[PhotoKin-unsigned-11-1](https://github.com/plonzari/PhotoKin/actions/runs/49492721505/artifacts/16857331952) was downloaded and extracted into Downloads. The IPA SHA-256 `a5c0303a9b3b34c68b323f58946afa5c67e220f6b13c0f86431e651540fa121c` matched CI and the included checksum. The downloaded app was independently checked for its unsigned iPhone executable, `com.sorin.photokin`, version `0.2.0`, build `11` and the Photos permission configuration.
+
+On the iPhone, install build 11 with the existing Sideloadly setup. In Clean, tap Browse Photos, grant selected or full access, pick a photo and move the Similarity slider. Real-library permission transitions, performance and match quality require hardware evidence.
+
+## M1 work
 
 - M1 delivered the five native tabs, both inscriptions, the icon, a deterministic sample list, and Settings → About with version, build and effective bundle ID. The favorite-protection preference defaults to on.
 - [project.yml](project.yml) defines Swift 6, iOS 27.0, iPhone, `com.sorin.photokin` and the shared PhotoKin scheme. [Tests](Tests) contain a Swift Testing fixture identity test and an XCTest UI navigation and dedication test.
@@ -41,7 +49,7 @@ The app implements no photo mutations. Separate search modes, date and album fil
 
 1. Finish verifying the [in-place update](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed). Confirm that build 6 used the same installed ID and kept the changed Settings preference. Keep the existing app on the phone.
 2. Verify renewal before expiry. The exact installed bundle ID criterion remains open even if the signer-assigned ID proves repeatable. Carrying forward a signer-assigned ID for installed development builds requires the user's approval.
-3. Confirm repository visibility with the owner. The intended visibility is public. M2 is the read-only Apple Photos library and browser after M1 acceptance.
+3. Confirm repository visibility with the owner. The intended visibility is public. The user moved the first browser and visual search release ahead of these remaining delivery checks.
 
 ### Requested follow-ups
 
