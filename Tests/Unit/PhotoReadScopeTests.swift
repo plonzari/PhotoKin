@@ -34,6 +34,25 @@ struct PhotoReadScopeTests {
     }
 
     @Test
+    func notificationInvalidatesBeforeObserverReachesMainActor() async throws {
+        let reader = DelayedReader()
+        let library = makeLibrary(reader)
+        let original = library.scope
+        let photo = try #require(library.photos.first)
+        let load = Task { await library.image(for: photo, size: 336, in: original) }
+        let request = await reader.nextRequest()
+        reader.ids = ["other"]
+        reader.hasPendingChange = true
+        reader.deliver(request, .image(UIImage()))
+
+        guard case .invalidated = await load.value else {
+            Issue.record("An image completed while the selection-change notification was pending")
+            return
+        }
+        #expect(library.photos.map(\.id) == ["other"])
+    }
+
+    @Test
     func previewOptOutRejectsLateSuccessAndAllowsLocalRetry() async throws {
         let reader = DelayedReader()
         let library = makeLibrary(reader)
@@ -179,6 +198,7 @@ private final class DelayedReader: PhotoLibraryReading {
     }
 
     var authorization: PHAuthorizationStatus = .limited
+    var hasPendingChange = false
     var onChange: (@MainActor () -> Void)?
     var ids = ["seed", "other"]
     private(set) var issued: [Request] = []
@@ -188,7 +208,10 @@ private final class DelayedReader: PhotoLibraryReading {
     private var waiter: CheckedContinuation<Void, Never>?
 
     func requestAuthorization() async {}
-    func reload() -> Int { ids.count }
+    func reload() -> Int {
+        hasPendingChange = false
+        return ids.count
+    }
 
     func photos(in range: Range<Int>) -> [LibraryPhoto] {
         range.map { LibraryPhoto(id: ids[$0], index: $0, date: nil, isFavorite: false) }

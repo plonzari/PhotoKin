@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import Photos
 import UIKit
+import os
 
 struct LibraryPhoto: Identifiable, Hashable, Sendable {
     let id: String
@@ -28,11 +29,16 @@ enum PhotoImageResult: Sendable {
 @MainActor
 protocol PhotoLibraryReading: AnyObject {
     var authorization: PHAuthorizationStatus { get }
+    var hasPendingChange: Bool { get }
     var onChange: (@MainActor () -> Void)? { get set }
     func requestAuthorization() async
     func reload() -> Int
     func photos(in range: Range<Int>) -> [LibraryPhoto]
     func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> PhotoImageResult
+}
+
+extension PhotoLibraryReading {
+    var hasPendingChange: Bool { false }
 }
 
 @MainActor
@@ -107,7 +113,7 @@ final class PhotoLibrary {
     }
 
     func isCurrent(_ expected: PhotoReadScope) -> Bool {
-        if reader.authorization != access { reload() }
+        if reader.hasPendingChange || reader.authorization != access { reload() }
         return scope == expected && (access == .authorized || access == .limited)
     }
 
@@ -146,17 +152,21 @@ final class PhotoLibrary {
 private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLibraryChangeObserver {
     var onChange: (@MainActor () -> Void)?
     private let manager = PHCachingImageManager()
+    // PhotoKit signals on an arbitrary queue. Mark the read scope before hopping to the main actor.
+    private nonisolated let pendingChange = OSAllocatedUnfairLock(initialState: false)
     private var assets: PHFetchResult<PHAsset>?
     private var observesChanges = false
 
     // PhotoKit has no separate read-only level for browsing. This adapter only fetches assets and images.
     var authorization: PHAuthorizationStatus { PHPhotoLibrary.authorizationStatus(for: .readWrite) }
+    var hasPendingChange: Bool { pendingChange.withLock { $0 } }
 
     func requestAuthorization() async {
         _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
     }
 
     func reload() -> Int {
+        pendingChange.withLock { $0 = false }
         let access = authorization
         guard access == .authorized || access == .limited else {
             assets = nil
@@ -213,7 +223,11 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
     }
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
-        Task { @MainActor [weak self] in self?.onChange?() }
+        pendingChange.withLock { $0 = true }
+        Task { @MainActor [weak self] in
+            guard let self, hasPendingChange else { return }
+            onChange?()
+        }
     }
 }
 
