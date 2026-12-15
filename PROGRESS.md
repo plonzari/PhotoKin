@@ -22,7 +22,8 @@ The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKi
 | GitHub repository and revision | [plonzari/PhotoKin](https://github.com/plonzari/PhotoKin) is configured and GitHub shows it as Private. Public visibility remains pending. |
 | XcodeGen project generation and Swift/XCTest compilation | Passed on `381696e66801b294db6ed5da527797e84bcb49fe` in [Actions run 5](https://github.com/plonzari/PhotoKin/actions/runs/49451376761) with Xcode 27.2. The iPhone 18 Pro simulator on iOS 27.2 reported 2 tests passed, 0 failed and 0 skipped. The unsigned iPhone Release build completed. |
 | IPA validation and downloadable artifact | [PhotoKin-unsigned-5-1](https://github.com/plonzari/PhotoKin/actions/runs/49451376761/artifacts/16838925943) was uploaded in run 5 with seven-day retention. [Package log](https://github.com/plonzari/PhotoKin/actions/runs/49451376761/job/152225475355#step:6:12) reports version `0.1.0`, build `5`, ID `com.sorin.photokin`, unsigned arm64 iPhoneOS and an app bundle containing the executable, Info.plist, PkgInfo, Assets.car and two generated icon PNGs. The IPA SHA-256 is `52ae77d6ce00919070ae64280dfa9f02c2ab32bf54e6bc52e1ac84cbf8bc2242`. |
-| iPhone 18 Pro | Unverified. Check pairing, signing, first launch, tab navigation, inscriptions, installed ID, update and refresh on the actual device. |
+| In-place update test IPA | [Actions run 6](https://github.com/plonzari/PhotoKin/actions/runs/49454904121) on `8f99facdd86a19c305c3cce4be586ac79d4a1bf2` passed two simulator tests and validated the unsigned iPhone Release IPA with ID `com.sorin.photokin`. [PhotoKin-unsigned-6-1](https://github.com/plonzari/PhotoKin/actions/runs/49454904121/artifacts/16838729469) was downloaded and extracted on Windows. The IPA SHA-256 matched the package log and checksum file, `fe8c1db4a6e9308b656fdb3f027076271697e14486043a7e2e400656e5c514d2`. Build 6 has the same app source as build 5. |
+| iPhone 18 Pro | The user confirmed that PhotoKin opens, all five tabs function, and both inscriptions appear. The first install showed an added bundle ID suffix in About. The user installed and launched build 6. Retention of the full installed ID and Settings preference across the update and a successful renewal remain unverified. |
 
 ### Earlier CI attempts
 
@@ -30,9 +31,14 @@ The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKi
 
 ### Remaining M1 steps
 
-1. Download build 5 and use a free Apple Account to [sign, install and verify](INSTALLATION.md#5-sign-over-usb-and-verify-the-phone). Sideloadly advertises iOS 27 support. Compatibility on the actual point release and retention of `com.sorin.photokin` remain open. Record the user's confirmation of all five tabs and both inscriptions.
-2. Confirm a [new build installs in place and retains Settings, then verify refresh](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed).
-3. Confirm repository visibility with the owner. The intended visibility is public. Keep M1 open until delivery and hardware acceptance. M2 is the read-only library and browser after acceptance.
+1. Finish verifying the [in-place update](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed). Confirm that build 6 used the same installed ID and kept the changed Settings preference. Keep the existing app on the phone.
+2. Verify renewal before expiry. The exact installed bundle ID criterion remains open even if the signer-assigned ID proves repeatable. Carrying forward a signer-assigned ID for installed development builds requires the user's approval.
+3. Confirm repository visibility with the owner. The intended visibility is public. M2 is the read-only Apple Photos library and browser after M1 acceptance.
+
+### Requested follow-ups
+
+- Add a similarity slider alongside the results for each search mode as that mode becomes available, starting with duplicates in M4. Keep independent thresholds so one mode's adjustment leaves the others alone.
+- For Google Photos, copies the user saves to Apple Photos can enter the normal PhotoKit flow. A direct integration would require a separately scoped Google Photos Picker workflow for items the user selects. Google's Library API only lists app-created media, and its developer policy restricts general-purpose gallery substitutes. [Google Photos API changes](https://developers.google.com/photos/support/updates) · [Google Photos developer policy](https://developers.google.com/photos/support/api-policy)
 
 ## M0 evidence
 
