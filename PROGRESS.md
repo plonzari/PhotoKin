@@ -1,0 +1,57 @@
+# PhotoKin handoff
+
+**2026-12-15 · M1 implemented locally · CI and iPhone acceptance pending**
+
+## Current state
+
+The existing Git repository is on an unborn `main` branch with no GitHub remote. All six M0 documents were present as local files when M1 began. M1 adds the SwiftUI shell without moving the checkout or creating another Git repository.
+
+## M1 work
+
+- [PhotoKin](PhotoKin) contains the five native tabs, both inscriptions, an opaque app icon, a deterministic sample list and Settings → About with version, build and effective bundle ID. The favorite-protection preference defaults to on. M1 uses no Photos permissions or access and implements no analysis, models or deletion.
+- [project.yml](project.yml) defines Swift 6, iOS 27.0, iPhone, `com.sorin.photokin` and the shared PhotoKin scheme. [Tests](Tests) contain a Swift Testing fixture identity test and an XCTest UI navigation and dedication test.
+- [The iOS workflow](.github/workflows/ios.yml), [CI scripts](Scripts) and [.gitignore](.gitignore) define a standard Xcode 27 ARM64 runner, checksum-pinned XcodeGen, simulator selection, Release device build, unsigned package inspection and artifact output. The build number is the workflow run number. Each upload has a seven-day retention period.
+- [README.md](README.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md) describe the implemented shell and delivery. [INSTALLATION.md](INSTALLATION.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) cover the Windows and iPhone steps.
+
+## M1 evidence and acceptance
+
+| Check | Result |
+| --- | --- |
+| Runner inventory and tools | GitHub lists `xcode-27` as a standard hosted runner. Its inventory includes Xcode 27.2 and iPhone 18 Pro simulators on iOS 27.0 and 27.2. XcodeGen 2.49.1 asset digest and the two action release commits were reviewed. See [CI references](README.md#github-actions-build-contract-for-m1). |
+| Local validation | Windows checks passed for simulator selection with synthetic inputs, IPA layout, checksum and rejection cases with mocked macOS tools, the opaque 1024 px icon, Markdown links and public file review using a temporary Git index. Real XcodeGen, Swift compilation, XCTest and the device Mach-O still require the macOS run. |
+| GitHub repository and revision | Pending. Local `main` has no commits or remote. Publish the existing checkout after signing in to GitHub Desktop. |
+| XcodeGen project generation and Swift/XCTest compilation | Unrun. Windows does not have Xcode 27 and a GitHub Actions run is not yet available. |
+| Simulator tests, unsigned Release and downloadable IPA | Unrun for the same reason. No run URL, tested commit, test totals or artifact exists. |
+| iPhone 18 Pro | Unverified. Check pairing, signing, first launch, tab navigation, inscriptions, installed ID, update and refresh on the actual device. |
+
+### Remaining M1 steps
+
+1. Publish the existing local repository with [GitHub Desktop](INSTALLATION.md#1-publish-the-existing-repository). Verify the selected commit files and public author email.
+2. Observe the first `main` run. Record its link, exact commit, toolchain, test totals, and artifact name or the precise failure. Review the packaged file list and checksum before local signing.
+3. Use a free Apple Account to [sign, install and verify](INSTALLATION.md#5-sign-over-usb-and-verify-the-phone). Sideloadly advertises iOS 27 support. Compatibility on the actual point release and retention of `com.sorin.photokin` remain open. Record the user's confirmation of all five tabs and both inscriptions.
+4. Confirm a [new build installs in place and retains Settings, then verify refresh](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed). Keep M1 open until CI and the hardware gates pass. M2 is the read-only library and browser after acceptance.
+
+## M0 evidence
+
+M0 established the [requirements](SPECIFICATION.md), [technical proposal and Apple references](ARCHITECTURE.md), [ordered acceptance plan](ROADMAP.md), [Windows guide](README.md) and [agent instructions](AGENTS.md).
+
+| Check | M0 result |
+| --- | --- |
+| Documentation validation | Passed local Python checks for six documents, Markdown headings, fences and tables, 27 internal links, 26 requirement IDs mapped to the roadmap, ordered M0–M11 headings, four modes, five tabs, bundle ID and inscription. |
+| Reference validation | Checked the destinations of 37 distinct external references. Replaced an inaccessible iCloud guide link with Apple's iPhone deletion instructions. |
+| Research | Reviewed Apple's API and account documentation, GitHub's runner inventory, XcodeGen releases and Sideloadly guidance. Links are beside each decision in the architecture and README. |
+| GitHub Actions compilation and tests | Not run. No remote, workflow or build target exists in M0. The first compilation gate is M1. No run URL or artifact exists. |
+| Device and signing | Unverified. Check the effective bundle identifier, seven-day provisioning, launch, refresh and in-place update using a free account in M1. |
+
+## Decisions to preserve
+
+- Target iOS 27.0 and optimize for iPhone 18 Pro. Keep `com.sorin.photokin` stable. Display `Inspired by Nicu` on Clean and in Settings → About.
+- Use native SwiftUI, PhotoKit and versioned local SQLite features. Each mode has an independent numerical path. Optional on-device image prompts are bounded. No Private Cloud Compute or external inference.
+- Protect favorites and require explicit selection, iCloud warning, confirmation and revalidation. No deletion until M9. Keep data and credentials out of the public repository.
+
+## Risks to revisit
+
+1. Hosted toolchains and simulators rotate. Recheck the `xcode-27` inventory and XcodeGen compatibility in M1. Confirm that Sideloadly preserves the required identifier. The third-party install path is untested.
+2. Limited access excludes user albums. Test permission transitions on device. PhotoKit availability and iCloud downloads may delay coverage.
+3. Measure Vision print compatibility across updates, false positives on crops and bursts, candidate recall and memory before fixing thresholds. Synthetic fixtures alone cannot establish real-world accuracy.
+4. Confirm applicable Maps terms before displaying network-derived place names. Use local names for map-free cards and temporary caching for permitted lookups. Test Apple Intelligence capability and local fallback on hardware.

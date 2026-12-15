@@ -1,0 +1,102 @@
+name: iOS
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &ios_paths
+      - ".github/workflows/ios.yml"
+      - "project.yml"
+      - "PhotoKin/**"
+      - "Tests/**"
+      - "Scripts/**"
+  push:
+    branches: [main]
+    paths: *ios_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Simulator tests and unsigned device build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      LC_ALL: C
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Inspect toolchain and select simulator
+        run: |
+          if [[ ! -d "$DEVELOPER_DIR" ]]; then
+            echo "::error::Pinned Xcode 27.2 is missing. Check the xcode-27 runner image inventory."
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          printf 'Image %s %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcrun swift --version
+          xcrun simctl list devices available
+          simulator=$(xcrun simctl list devices available --json | python3 Scripts/select_simulator.py)
+          printf 'SIMULATOR_UDID=%s\n' "$simulator" >> "$GITHUB_ENV"
+
+      - name: Generate the Xcode project
+        run: |
+          xcodegen_archive="$RUNNER_TEMP/xcodegen.zip"
+          curl --fail --silent --show-error --location --retry 3 --output "$xcodegen_archive" \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          printf '%s  %s\n' 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b \
+            "$xcodegen_archive" | shasum -a 256 -c -
+          unzip -q "$xcodegen_archive" -d "$RUNNER_TEMP/xcodegen-dist"
+          xcodegen="$RUNNER_TEMP/xcodegen-dist/xcodegen/bin/xcodegen"
+          "$xcodegen" --version
+          "$xcodegen" generate --spec project.yml
+          xcodebuild -list -project PhotoKin.xcodeproj
+
+      - name: Run unit and UI tests
+        run: |
+          xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/SimulatorBuild" \
+            -resultBundlePath "$RUNNER_TEMP/PhotoKinTests.xcresult" \
+            -parallel-testing-enabled NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" test
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/PhotoKinTests.xcresult"
+
+      - name: Build unsigned Release for iPhone
+        run: |
+          xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DeviceBuild" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO build
+
+      - name: Package and verify device IPA
+        run: |
+          python3 Scripts/package_ipa.py \
+            "$RUNNER_TEMP/DeviceBuild/Build/Products/Release-iphoneos/PhotoKin.app" \
+            "$RUNNER_TEMP/PhotoKinArtifact" "$GITHUB_RUN_NUMBER"
+          printf 'Revision `%s` · PhotoKin build `%s`\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unsigned IPA and SHA-256
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PhotoKin-unsigned-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/PhotoKinArtifact/PhotoKin-unsigned.ipa
+            ${{ runner.temp }}/PhotoKinArtifact/PhotoKin-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 7

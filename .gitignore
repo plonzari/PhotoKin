@@ -1,0 +1,45 @@
+# Generated project and build output
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+build/
+*.xcresult/
+*.xcarchive/
+*.dSYM/
+*.dSYM.zip
+*.ipa
+*.zip
+
+# Local data, diagnostics and credentials
+.env
+.env.*
+*.p8
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+*.mobileprovision
+*.provisionprofile
+*.keychain*
+*.sqlite*
+*.db
+*.db-*
+*.log
+*.ips
+*.heic
+*.heif
+*.jpg
+*.jpeg
+*.dng
+*.mov
+*.mp4
+
+# Windows, macOS and Python
+Thumbs.db
+Desktop.ini
+.DS_Store
+__pycache__/
