@@ -12,6 +12,16 @@ struct ExploreView: View {
     @State private var startDate = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
     @State private var endDate = Date()
     @State private var filterByDate = false
+    @State private var useRadius = false
+    @State private var latitude = ""
+    @State private var longitude = ""
+    @State private var kilometers = "5"
+    private var radius: PhotoRadius? {
+        guard useRadius, let lat = Double(latitude), let lon = Double(longitude),
+              let km = Double(kilometers) else { return nil }
+        let value = PhotoRadius(latitude: lat, longitude: lon, kilometers: km)
+        return value.valid ? value : nil
+    }
     @State private var selectedAlbumID: String?
     @Environment(\.openURL) private var openURL
 
@@ -43,6 +53,12 @@ struct ExploreView: View {
                     Button("Filters", systemImage: "line.3.horizontal.decrease.circle") {
                         filterByDate = library.dateRange != nil
                         selectedAlbumID = library.albumID
+                        useRadius = library.radius != nil
+                        if let area = library.radius {
+                            latitude = String(area.latitude)
+                            longitude = String(area.longitude)
+                            kilometers = String(area.kilometers)
+                        }
                         if let range = library.dateRange {
                             startDate = range.start
                             endDate = range.end.addingTimeInterval(-1)
@@ -61,6 +77,14 @@ struct ExploreView: View {
                                     Text(album.title).tag(Optional(album.id))
                                 }
                             }
+                        }
+                        Toggle("Filter by location", isOn: $useRadius)
+                        if useRadius {
+                            TextField("Latitude (−90 to 90)", text: $latitude)
+                            TextField("Longitude (−180 to 180)", text: $longitude)
+                            TextField("Radius in kilometers", text: $kilometers)
+                            Text("Use decimal degrees with a decimal point. Photos without GPS are excluded. Coordinates stay on this iPhone.")
+                                .font(.footnote)
                         }
                         Toggle("Filter by date", isOn: $filterByDate)
                         if filterByDate {
@@ -85,10 +109,10 @@ struct ExploreView: View {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Apply") {
                                 let range = filterByDate ? PhotoDateRange(from: startDate, through: endDate) : nil
-                                library.setFilters(dateRange: range, albumID: selectedAlbumID)
+                                library.setFilters(dateRange: range, albumID: selectedAlbumID, radius: radius)
                                 showingDateFilter = false
                             }
-                            .disabled(filterByDate && PhotoDateRange(from: startDate, through: endDate) == nil)
+                            .disabled((useRadius && radius == nil) || filterByDate && PhotoDateRange(from: startDate, through: endDate) == nil)
                         }
                         ToolbarItem(placement: .bottomBar) {
                             Button("Clear filters") {
@@ -122,6 +146,9 @@ struct ExploreView: View {
     private var browser: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if let area = library.radius {
+                    Label("Within \(area.kilometers.formatted()) km", systemImage: "location")
+                }
                 if library.dateRange != nil {
                     Label("Date filter active", systemImage: "calendar")
                         .font(.footnote)
@@ -138,7 +165,9 @@ struct ExploreView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                if library.photos.isEmpty {
+                if library.filtering {
+                    ProgressView("Filtering locations")
+                } else if library.photos.isEmpty {
                     ContentUnavailableView(
                         "No photos to browse",
                         systemImage: "photo",

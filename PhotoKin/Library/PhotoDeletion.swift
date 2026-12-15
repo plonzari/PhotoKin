@@ -28,29 +28,34 @@ enum PhotoDeletionValidation {
 
 @MainActor
 protocol PhotoWriting {
-    func delete(_ photo: LibraryPhoto, protectFavorites: Bool) async throws
+    func delete(_ photos: [LibraryPhoto], protectFavorites: Bool) async throws
 }
 
 @MainActor
 struct SystemPhotoWriter: PhotoWriting {
-    func delete(_ photo: LibraryPhoto, protectFavorites: Bool) async throws {
+    func delete(_ photos: [LibraryPhoto], protectFavorites: Bool) async throws {
         let access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard access == .authorized || access == .limited else { throw PhotoDeletionError.accessChanged }
         let options = PHFetchOptions()
         options.includeAllBurstAssets = true
-        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [photo.id], options: options).firstObject else {
-            throw PhotoDeletionError.unavailable
+        let assets = try photos.map { photo -> PHAsset in
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [photo.id], options: options).firstObject else {
+                throw PhotoDeletionError.unavailable
+            }
+            try PhotoDeletionValidation.validate(
+                photo,
+                current: PhotoDeletionFacts(
+                    id: asset.localIdentifier, modificationDate: asset.modificationDate,
+                    isFavorite: asset.isFavorite, canDelete: asset.canPerform(.delete)
+                ),
+                protectFavorites: protectFavorites
+            )
+            return asset
         }
-        try PhotoDeletionValidation.validate(
-            photo,
-            current: PhotoDeletionFacts(
-                id: asset.localIdentifier, modificationDate: asset.modificationDate,
-                isFavorite: asset.isFavorite, canDelete: asset.canPerform(.delete)
-            ),
-            protectFavorites: protectFavorites
-        )
+        try Task.checkCancellation()
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == access else { throw PhotoDeletionError.accessChanged }
         try await PHPhotoLibrary.shared().performChanges {
-            PHAssetChangeRequest.deleteAssets([asset] as NSArray)
+            PHAssetChangeRequest.deleteAssets(assets as NSArray)
         }
     }
 }
@@ -73,15 +78,23 @@ final class PhotoDeletion {
         _ photo: LibraryPhoto, scope: PhotoReadScope,
         library: PhotoLibrary, protectFavorites: Bool
     ) async {
+        await confirm([photo], scope: scope, library: library, protectFavorites: protectFavorites)
+    }
+
+    func confirm(
+        _ photos: [LibraryPhoto], scope: PhotoReadScope,
+        library: PhotoLibrary, protectFavorites: Bool
+    ) async {
         guard state == .ready else { return }
         guard library.isCurrent(scope), !Task.isCancelled,
-              !protectFavorites || !photo.isFavorite else {
+              !photos.isEmpty, Set(photos.map(\.id)).count == photos.count,
+              photos.allSatisfy({ $0.modificationDate != nil && (!protectFavorites || !$0.isFavorite) }) else {
             state = .failed
             return
         }
         state = .submitting
         do {
-            try await writer.delete(photo, protectFavorites: protectFavorites)
+            try await writer.delete(photos, protectFavorites: protectFavorites)
             state = .deleted
             library.reload()
         } catch {

@@ -61,20 +61,22 @@ final class PhotoGroups {
                 guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
                 for photo in library.photoPage(start: start) {
                     guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
-                    let result = await library.image(for: photo, size: 384, fit: true, in: scope)
+                    var feature = await library.cached(photo, mode: mode, scope: scope)
                     guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
-                    if case let .image(image) = result {
-                        let feature = try? await extract(image, mode)
+                    if feature == nil {
+                        let result = await library.image(for: photo, size: 384, fit: true, in: scope)
                         guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
-                        if let feature {
-                            let keys = SearchModes.proposalKeys(for: feature)
-                            try await session.insert(StoredGroupFeature(photo: photo, feature: feature),
-                                                     index: storedCount, keys: keys)
-                            guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
-                            storedCount += 1
-                        } else {
-                            unavailable += 1
+                        if case let .image(image) = result {
+                            feature = try? await extract(image, mode)
+                            if let feature { await library.cache(feature, photo: photo, mode: mode, scope: scope) }
                         }
+                    }
+                    guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
+                    if let feature {
+                        try await session.insert(StoredGroupFeature(photo: photo, feature: feature),
+                                                 index: storedCount, keys: SearchModes.proposalKeys(for: feature))
+                        guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
+                        storedCount += 1
                     } else {
                         unavailable += 1
                     }

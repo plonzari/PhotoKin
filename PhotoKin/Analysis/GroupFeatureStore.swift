@@ -11,14 +11,18 @@ enum GroupFeatureStoreError: Error {
     case invalidRecord
 }
 
-private final class GroupDatabase: @unchecked Sendable {
+final class GroupDatabase: @unchecked Sendable {
     let handle: OpaquePointer
 
-    init() throws {
+    init(path: String = "") throws {
         var db: OpaquePointer?
-        guard sqlite3_open("", &db) == SQLITE_OK, let db else {
+        guard sqlite3_open(path, &db) == SQLITE_OK, let db else {
             if let db { sqlite3_close(db) }
             throw GroupFeatureStoreError.database
+        }
+        if !path.isEmpty {
+            handle = db
+            return
         }
         guard sqlite3_exec(db, """
             PRAGMA journal_mode=MEMORY;
@@ -113,7 +117,7 @@ actor GroupFeatureStore {
 }
 
 // SQLite copies the buffer before each synchronous binding returns.
-private func bindPayload(_ data: Data, to statement: OpaquePointer?) -> Int32 {
+func bindPayload(_ data: Data, to statement: OpaquePointer?) -> Int32 {
     data.withUnsafeBytes { bytes in
         sqlite3_bind_blob(statement, 2, bytes.baseAddress, Int32(bytes.count),
                           unsafeBitCast(-1, to: sqlite3_destructor_type.self))

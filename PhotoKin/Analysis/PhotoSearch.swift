@@ -69,20 +69,31 @@ final class PhotoSearch {
             phase = .empty
             return
         }
-        let seedResult = await library.image(for: seed, size: 384, fit: true, in: scope)
-        guard isCurrent() else { return }
-        let seedImage: UIImage
-        switch seedResult {
-        case let .image(image): seedImage = image
-        case .cloudUnavailable:
-            phase = .seedInCloud
-            return
-        case .unavailable:
-            phase = .seedUnavailable
-            return
-        case .invalidated, .cancelled: return
+        func load(_ photo: LibraryPhoto, isSeed: Bool) async -> Feature? {
+            if let cached = await library.cached(photo, mode: request.mode, scope: scope) as? Feature {
+                return cached
+            }
+            guard isCurrent() else { return nil }
+            let result = await library.image(for: photo, size: 384, fit: true, in: scope)
+            guard isCurrent() else { return nil }
+            switch result {
+            case let .image(image):
+                let value = await feature(image)
+                if isCurrent(), let stored = value as? SearchFeature {
+                    await library.cache(stored, photo: photo, mode: request.mode, scope: scope)
+                }
+                if value == nil && !isSeed && isCurrent() { unavailableCount += 1 }
+                return value
+            case .cloudUnavailable:
+                if isSeed { phase = .seedInCloud } else { cloudCount += 1 }
+            case .unavailable:
+                if !isSeed { unavailableCount += 1 }
+            case .invalidated, .cancelled: phase = .stopped
+            }
+            return nil
         }
-        let reference = await feature(seedImage)
+
+        let reference = await load(seed, isSeed: true)
         guard isCurrent() else { return }
         guard let reference else {
             phase = .seedUnavailable
@@ -94,21 +105,15 @@ final class PhotoSearch {
             let candidates = library.searchPage(start: start, excluding: seed.id)
             for photo in candidates {
                 guard isCurrent() else { return }
-                let result = await library.image(for: photo, size: 384, fit: true, in: scope)
+                let comparison = await load(photo, isSeed: false)
                 guard isCurrent() else { return }
-                switch result {
-                case let .image(image):
-                    let comparison = await feature(image)
-                    guard isCurrent() else { return }
-                    if let comparison, let similarity = score(reference, comparison) {
+                if let comparison {
+                    if let similarity = score(reference, comparison) {
                         let adjusted = SearchModes.adjusted(similarity, mode: request.mode, first: seed, second: photo)
                         retain(PhotoMatch(photo: photo, score: adjusted))
                     } else {
                         unavailableCount += 1
                     }
-                case .unavailable: unavailableCount += 1
-                case .cloudUnavailable: cloudCount += 1
-                case .invalidated, .cancelled: return
                 }
                 completedCount += 1
             }

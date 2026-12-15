@@ -63,3 +63,16 @@ private final class FilterReader: PhotoLibraryReading {
         .unavailable
     }
 }
+
+@Test
+func radiusHandlesUnknownAndDateline() {
+    let area = PhotoRadius(latitude: 0, longitude: 179.999, kilometers: 1)
+    var photo = LibraryPhoto(id: "fixture", index: 0, date: nil, isFavorite: false)
+    #expect(!area.includes(photo))
+    photo.latitude = 0
+    photo.longitude = -179.999
+    #expect(area.includes(photo))
+    photo.latitude = 1
+    #expect(!area.includes(photo))
+    #expect(!PhotoRadius(latitude: 91, longitude: 0, kilometers: 1).valid)
+}

@@ -7,7 +7,7 @@ import os
 
 struct LibraryPhoto: Identifiable, Hashable, Sendable, Codable {
     let id: String
-    let index: Int
+    var index: Int
     let date: Date?
     let isFavorite: Bool
     var title: String? = nil
@@ -37,6 +37,24 @@ struct PhotoDateRange: Equatable {
     func includes(_ date: Date?) -> Bool {
         guard let date else { return false }
         return date >= start && date < end
+    }
+}
+
+struct PhotoRadius: Equatable {
+    let latitude: Double
+    let longitude: Double
+    let kilometers: Double
+
+    var valid: Bool {
+        CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+            && kilometers.isFinite && kilometers > 0
+    }
+
+    func includes(_ photo: LibraryPhoto) -> Bool {
+        guard valid, let lat = photo.latitude, let lon = photo.longitude,
+              CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: lat, longitude: lon)) else { return false }
+        let center = CLLocation(latitude: latitude, longitude: longitude)
+        return center.distance(from: CLLocation(latitude: lat, longitude: lon)) <= kilometers * 1000
     }
 }
 
@@ -80,6 +98,9 @@ final class PhotoLibrary {
     private let defaults: UserDefaults
     private static let downloadKey = "downloadCloudPhotos"
     @ObservationIgnored private var imageTasks: [UUID: Task<PhotoImageResult, Never>] = [:]
+    @ObservationIgnored private var inventory: FeatureInventory?
+    @ObservationIgnored private var preparation: Task<Void, Never>?
+    private(set) var inventoryFailed = false
     private var policyRevision = 0
     private(set) var allowsDownloads: Bool
     private(set) var access: PHAuthorizationStatus
@@ -87,6 +108,10 @@ final class PhotoLibrary {
     private(set) var count = 0
     private(set) var revision = 0
     private(set) var dateRange: PhotoDateRange?
+    private(set) var radius: PhotoRadius?
+    private(set) var filtering = false
+    @ObservationIgnored private var filteredIndices: [Int]?
+    @ObservationIgnored private var filteringTask: Task<Void, Never>?
     private(set) var albums: [LibraryAlbum] = []
     private(set) var albumID: String?
 
@@ -114,7 +139,9 @@ final class PhotoLibrary {
         if ProcessInfo.processInfo.arguments.contains("--sample-library") {
             return PhotoLibrary(reader: SamplePhotoReader())
         }
-        return PhotoLibrary(reader: SystemPhotoReader())
+        let library = PhotoLibrary(reader: SystemPhotoReader())
+        library.inventory = FeatureInventory()
+        return library
     }
 
     func requestAccess() async {
@@ -122,8 +149,9 @@ final class PhotoLibrary {
         reload()
     }
 
-    func setFilters(dateRange range: PhotoDateRange?, albumID: String?) {
-        guard dateRange != range || self.albumID != albumID else { return }
+    func setFilters(dateRange range: PhotoDateRange?, albumID: String?, radius: PhotoRadius? = nil) {
+        guard dateRange != range || self.albumID != albumID || self.radius != radius else { return }
+        self.radius = radius
         dateRange = range
         self.albumID = albumID
         reload()
@@ -136,7 +164,7 @@ final class PhotoLibrary {
         }
     }
 
-    func reload() {
+    func reload(clearCache: Bool = false) {
         revision += 1
         cancelImageTasks()
         let visibleCount = max(photos.count, Self.pageSize)
@@ -145,29 +173,106 @@ final class PhotoLibrary {
         if access != .authorized { albumID = nil }
         let accessibleCount = reader.reload(dateRange: dateRange, albumID: albumID)
         count = access == .authorized || access == .limited ? accessibleCount : 0
-        photos = reader.photos(in: 0..<min(visibleCount, count))
+        filteringTask?.cancel()
+        filteredIndices = nil
+        filtering = false
+        reconcile(clear: clearCache)
+        if let radius, count > 0 {
+            let generation = revision
+            let total = count
+            filtering = true
+            photos = []
+            count = 0
+            filteringTask = Task { [weak self] in
+                guard let self else { return }
+                var indices: [Int] = []
+                for start in stride(from: 0, to: total, by: Self.pageSize) {
+                    guard !Task.isCancelled, revision == generation else { return }
+                    guard reader.authorization == access, !reader.hasPendingChange else { reload(); return }
+                    let page = reader.photos(in: start..<min(total, start + Self.pageSize))
+                    indices.append(contentsOf: page.filter(radius.includes).map(\.index))
+                    await Task.yield()
+                }
+                guard !Task.isCancelled, revision == generation else { return }
+                filteredIndices = indices
+                count = indices.count
+                photos = visiblePhotos(in: 0..<min(visibleCount, count))
+                filtering = false
+            }
+        } else {
+            photos = visiblePhotos(in: 0..<min(visibleCount, count))
+        }
+    }
+
+    private func visiblePhotos(in range: Range<Int>) -> [LibraryPhoto] {
+        guard let filteredIndices else { return reader.photos(in: range) }
+        return range.compactMap { index in
+            let source = filteredIndices[index]
+            guard var item = reader.photos(in: source..<(source + 1)).first else { return nil }
+            item.index = index
+            return item
+        }
+    }
+
+    private func reconcile(clear: Bool) {
+        guard let inventory else { return }
+        preparation?.cancel()
+        inventoryFailed = false
+        let generation = revision
+        let full = access == .authorized
+        let total = count
+        let complete = dateRange == nil && albumID == nil
+        preparation = Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await inventory.begin(generation, authorized: full, clear: clear)
+                guard full else { return }
+                for start in stride(from: 0, to: total, by: Self.pageSize) {
+                    guard !Task.isCancelled, revision == generation, reader.authorization == .authorized,
+                          !reader.hasPendingChange else { return }
+                    try await inventory.stage(reader.photos(in: start..<min(total, start + Self.pageSize)), generation: generation)
+                }
+                guard !Task.isCancelled, revision == generation else { return }
+                try await inventory.finish(generation, completeLibrary: complete)
+            } catch {
+                if revision == generation { inventoryFailed = true }
+            }
+        }
+    }
+
+    func cached(_ photo: LibraryPhoto, mode: SearchMode, scope: PhotoReadScope) async -> SearchFeature? {
+        guard let inventory, access == .authorized else { return nil }
+        await preparation?.value
+        guard isCurrent(scope), !Task.isCancelled else { return nil }
+        return await inventory.read(photo, mode: mode, generation: scope.revision)
+    }
+
+    func cache(_ feature: SearchFeature, photo: LibraryPhoto, mode: SearchMode, scope: PhotoReadScope) async {
+        guard let inventory, access == .authorized, isCurrent(scope), !Task.isCancelled else { return }
+        do { try await inventory.save(feature, photo: photo, mode: mode, generation: scope.revision) }
+        catch { if scope == self.scope { inventoryFailed = true } }
     }
 
     func showOlderPhotos() {
         let start = photos.count
-        photos += reader.photos(in: start..<min(start + Self.pageSize, count))
+        photos += visiblePhotos(in: start..<min(start + Self.pageSize, count))
     }
 
     func containsCurrentSeed(_ photo: LibraryPhoto) -> Bool {
         guard photo.index >= 0, photo.index < count else { return false }
-        return reader.photos(in: photo.index..<(photo.index + 1)).first?.id == photo.id
+        return visiblePhotos(in: photo.index..<(photo.index + 1)).first?.id == photo.id
     }
 
     func candidates(for photo: LibraryPhoto) -> [LibraryPhoto] {
         guard containsCurrentSeed(photo) else { return [] }
         let length = min(count, Self.searchLimit + 1)
         let start = min(max(photo.index - length / 2, 0), count - length)
-        return reader.photos(in: start..<(start + length)).filter { $0.id != photo.id }
+        return visiblePhotos(in: start..<(start + length)).filter { $0.id != photo.id }
     }
 
     func photoPage(start: Int) -> [LibraryPhoto] {
         guard start >= 0, start < count else { return [] }
-        return reader.photos(in: start..<min(start + Self.pageSize, count))
+        return visiblePhotos(in: start..<min(start + Self.pageSize, count))
     }
 
     func searchPage(start: Int, excluding photoID: String) -> [LibraryPhoto] {

@@ -296,52 +296,58 @@ private struct PhotoPreview: View {
 
 struct PhotoRemovalReview: View {
     let library: PhotoLibrary
-    let photo: LibraryPhoto
+    let photos: [LibraryPhoto]
     @AppStorage("protectFavorites") private var protectFavorites = true
     @State private var deletion = PhotoDeletion()
     @State private var confirming = false
     @State private var reviewedScope: PhotoReadScope
 
     init(library: PhotoLibrary, photo: LibraryPhoto) {
+        self.init(library: library, photos: [photo])
+    }
+
+    init(library: PhotoLibrary, photos: [LibraryPhoto]) {
         self.library = library
-        self.photo = photo
+        self.photos = photos
         _reviewedScope = State(initialValue: library.scope)
     }
 
     var body: some View {
         List {
             if library.scope == reviewedScope && deletion.state != .deleted {
-                Section("Photo selected for removal") {
-                    HStack {
-                        PhotoThumbnail(library: library, photo: photo)
-                            .frame(width: 100, height: 100)
-                        VStack(alignment: .leading) {
-                            if let date = photo.date {
-                                Text(date, format: .dateTime.year().month().day().hour().minute())
-                            }
-                            if photo.isFavorite {
-                                Label("Favorite", systemImage: "heart.fill")
+                Section("Selected for removal (\(photos.count))") {
+                    ForEach(photos) { photo in
+                        HStack {
+                            PhotoThumbnail(library: library, photo: photo)
+                                .frame(width: 100, height: 100)
+                            VStack(alignment: .leading) {
+                                if let date = photo.date {
+                                    Text(date, format: .dateTime.year().month().day().hour().minute())
+                                }
+                                if photo.isFavorite {
+                                    Label("Favorite", systemImage: "heart.fill")
+                                }
                             }
                         }
                     }
-                    Text("Deleting this photo can remove it from iCloud Photos and your other devices. Live Photos and burst items may contain more than one component.")
+                    Text("Deleting these items can remove them from iCloud Photos and your other devices. Live Photos and burst items may contain more than one component.")
                         .font(.footnote)
-                    if protectFavorites && photo.isFavorite {
+                    if protectFavorites && photos.contains(where: \.isFavorite) {
                         Text("Favorites are protected in Settings.")
                             .foregroundStyle(.secondary)
                     }
-                    if photo.modificationDate == nil {
-                        Text("This photo cannot be verified for removal.")
+                    if photos.contains(where: { $0.modificationDate == nil }) {
+                        Text("One or more items cannot be verified for removal.")
                             .foregroundStyle(.secondary)
                     }
-                    Button("Delete photo", role: .destructive) { confirming = true }
-                        .disabled(deletion.state != .ready || (protectFavorites && photo.isFavorite) || photo.modificationDate == nil)
+                    Button("Delete selected (\(photos.count))", role: .destructive) { confirming = true }
+                        .disabled(deletion.state != .ready || (protectFavorites && photos.contains(where: \.isFavorite)) || photos.contains(where: { $0.modificationDate == nil }))
                 }
             }
             switch deletion.state {
             case .submitting: ProgressView("Requesting deletion")
-            case .deleted: Text("Photo deleted.")
-            case .failed: Text("Photo was not deleted. Return to the library and review it again.")
+            case .deleted: Text("Selection deleted.")
+            case .failed: Text("Selection was not deleted. Return to the library and review it again.")
             case .ready:
                 if library.scope != reviewedScope {
                     Text("Photos access or the library changed. Return and review the photo again.")
@@ -349,14 +355,14 @@ struct PhotoRemovalReview: View {
             }
         }
         .navigationTitle("Review removal")
-        .confirmationDialog("Delete this photo?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Delete photo", role: .destructive) {
+        .confirmationDialog("Delete \(photos.count) selected items?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Delete selected (\(photos.count))", role: .destructive) {
                 Task {
-                    await deletion.confirm(photo, scope: reviewedScope, library: library, protectFavorites: protectFavorites)
+                    await deletion.confirm(photos, scope: reviewedScope, library: library, protectFavorites: protectFavorites)
                 }
             }
         } message: {
-            Text("This may also delete the photo from iCloud and your other devices.")
+            Text("This may also delete these items from iCloud and your other devices.")
         }
     }
 }

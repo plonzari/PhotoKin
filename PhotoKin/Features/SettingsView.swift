@@ -20,6 +20,12 @@ struct SettingsView: View {
                     Text("iCloud downloads can use cellular data. Comparisons run on this iPhone. Photo removal requires your review and confirmation.")
                 }
 
+                Section("Analysis cache") {
+                    Button("Clear cached analysis") { library.reload(clearCache: true) }
+                    if library.inventoryFailed { Text("Cache unavailable. Analysis can continue without reuse.") }
+                    Text("Full access allows reuse of local analysis after interruption. Clearing stops active searches and leaves Photos untouched.")
+                }
+
                 NavigationLink("About") {
                     AboutView()
                 }

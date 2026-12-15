@@ -12,6 +12,8 @@ struct GroupsView: View {
     @AppStorage("momentSimilarityThreshold") private var momentThreshold = 0.45
     @AppStorage("subjectSimilarityThreshold") private var subjectThreshold = 0.45
     @AppStorage("appearanceSimilarityThreshold") private var appearanceThreshold = 0.7
+    @AppStorage("protectFavorites") private var protectFavorites = true
+    @State private var selected: [LibraryPhoto] = []
     @State private var finder = PhotoGroups()
     @State private var request: PhotoSearchRequest?
 
@@ -50,12 +52,14 @@ struct GroupsView: View {
                         Text("Minimum score \(threshold.wrappedValue.formatted(.percent))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        if finder.isRunning {
+                        if library.filtering {
+                            ProgressView("Filtering locations")
+                        } else if finder.isRunning {
                             ProgressView("Analyzed \(finder.progress) of \(finder.total)",
                                          value: Double(finder.progress), total: Double(max(1, finder.total)))
-                            Button("Cancel") { request = nil }
+                            Button("Pause scan") { request = nil }
                         } else {
-                            Button("Find groups") {
+                            Button(!finder.completed && finder.progress > 0 ? "Resume scan" : "Find groups") {
                                 request = PhotoSearchRequest(scope: library.scope, mode: mode)
                             }
                         }
@@ -71,6 +75,12 @@ struct GroupsView: View {
                             Text("\(finder.unavailable) photos could not be analyzed.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
+                        }
+                        if !selected.isEmpty {
+                            NavigationLink("Review removal (\(selected.count))") {
+                                PhotoRemovalReview(library: library, photos: selected)
+                            }
+                            Button("Clear selection") { selected = [] }
                         }
                         let groups = finder.groups
                         ForEach(groups) { group in
@@ -93,9 +103,14 @@ struct GroupsView: View {
                                                 }
                                             }
                                         }
-                                        NavigationLink("Review removal") {
-                                            PhotoRemovalReview(library: library, photo: photo)
-                                        }
+                                        Toggle("Select for removal", isOn: Binding(
+                                            get: { selected.contains(photo) },
+                                            set: { include in
+                                                selected.removeAll { $0.id == photo.id }
+                                                if include { selected.append(photo) }
+                                            }
+                                        ))
+                                        .disabled((protectFavorites && photo.isFavorite) || photo.modificationDate == nil)
                                     }
                                 }
                             }
@@ -109,7 +124,7 @@ struct GroupsView: View {
                             Text("No groups at this threshold. Try a broader setting.")
                                 .foregroundStyle(.secondary)
                         } else if !finder.isRunning && !finder.completed && finder.progress > 0 {
-                            Text("Grouping stopped. Find groups again to restart.")
+                            Text("Grouping paused. Full access allows reuse of saved analysis.")
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -125,12 +140,17 @@ struct GroupsView: View {
                 }
             }
             .navigationTitle(title)
+            .onChange(of: threshold.wrappedValue) { selected = [] }
+            .onChange(of: protectFavorites) { selected = [] }
+            .onChange(of: request) { selected = [] }
             .onChange(of: library.scope) { _, _ in
                 request = nil
+                selected = []
                 finder.invalidate()
             }
             .onChange(of: mode) { _, _ in
                 request = nil
+                selected = []
                 finder.invalidate()
             }
             .task(id: finder.completed ? threshold.wrappedValue : nil) {

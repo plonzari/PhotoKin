@@ -7,6 +7,24 @@ import UIKit
 @MainActor
 struct PhotoDeletionTests {
     @Test
+    func exactBatchOrNothing() async {
+        let library = PhotoLibrary(reader: DeletionReader())
+        library.reload()
+        let writer = DeletionSpy()
+        let a = LibraryPhoto(id: "a", index: 0, date: nil, isFavorite: false, modificationDate: .distantPast)
+        let b = LibraryPhoto(id: "b", index: 1, date: nil, isFavorite: true, modificationDate: .distantPast)
+        for selection in [[], [a, a], [a, b]] {
+            let action = PhotoDeletion(writer: writer)
+            await action.confirm(selection, scope: library.scope, library: library, protectFavorites: true)
+            #expect(action.state == .failed)
+        }
+        #expect(writer.ids.isEmpty)
+        let action = PhotoDeletion(writer: writer)
+        await action.confirm([a, b], scope: library.scope, library: library, protectFavorites: false)
+        #expect(writer.ids == ["a", "b"])
+    }
+
+    @Test
     func freshAssetChecksRejectChangesAndUnsupportedDeletion() throws {
         let date = Date(timeIntervalSince1970: 1)
         let photo = LibraryPhoto(id: "a", index: 0, date: nil, isFavorite: false, modificationDate: date)
@@ -105,8 +123,8 @@ private final class DeletionSpy: PhotoWriting {
     private var completion: CheckedContinuation<Void, Never>?
     private var submitted: CheckedContinuation<Void, Never>?
 
-    func delete(_ photo: LibraryPhoto, protectFavorites: Bool) async throws {
-        ids.append(photo.id)
+    func delete(_ photos: [LibraryPhoto], protectFavorites: Bool) async throws {
+        ids.append(contentsOf: photos.map(\.id))
         submitted?.resume()
         submitted = nil
         if shouldFail { throw PhotoDeletionError.unavailable }
