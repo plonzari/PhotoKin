@@ -50,6 +50,7 @@ schemes:
         PhotoKin: all
     test:
       config: Debug
+      debugEnabled: false
       targets:
         - PhotoKinTests
         - PhotoKinUITests

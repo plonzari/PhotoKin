@@ -1,6 +1,6 @@
 # PhotoKin handoff
 
-**2026-12-15 · Read-only Photos and first similarity search implemented · Xcode run pending**
+**2026-12-15 · Read-only Photos and visual search compiled · Simulator validation pending**
 
 ## Current state
 
@@ -10,7 +10,9 @@ The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKi
 
 The user moved read-only browsing, visual search and its adjustable threshold into one release while the original signing acceptance remains tracked below. Version `0.2.0` implements on-demand Photos permission, selected and full access, a paged gallery, image previews, and a single on-device Vision search over up to 200 accessible photos near the chosen seed in capture-date order. The threshold persists and filters computed matches immediately. Optional iCloud downloads start off. The source and unsigned bundle ID stay `com.sorin.photokin`.
 
-The app implements no photo mutations. Separate search modes, date and album filters, durable indexing and Google Photos integration remain future work. Added a comparison ranking test and extended the synthetic UI test to cover choosing a seed and showing the threshold slider. Local Windows and GitHub Actions results are tracked after validation.
+The app implements no photo mutations. Separate search modes, date and album filters, durable indexing and Google Photos integration remain future work. Added comparison ranking tests and extended the synthetic UI test to check a known match at a strict threshold. Local checks covered the staged diff, bundle identity, no PhotoKit mutation calls, and synthetic IPA validation.
+
+[Run 7](https://github.com/plonzari/PhotoKin/actions/runs/49488352551) found a missing PhotosUI import for the limited library picker. [Run 8](https://github.com/plonzari/PhotoKin/actions/runs/49488682179) built and validated the unsigned device package. The simulator reached the slider and failed to locate the expected match row. [Run 9](https://github.com/plonzari/PhotoKin/actions/runs/49490202054) built the device package again, then timed out launching the UI test. CI now boots the selected simulator before testing and the generated test scheme runs without attaching the debugger.
 
 - M1 delivered the five native tabs, both inscriptions, the icon, a deterministic sample list, and Settings → About with version, build and effective bundle ID. The favorite-protection preference defaults to on.
 - [project.yml](project.yml) defines Swift 6, iOS 27.0, iPhone, `com.sorin.photokin` and the shared PhotoKin scheme. [Tests](Tests) contain a Swift Testing fixture identity test and an XCTest UI navigation and dedication test.
