@@ -22,7 +22,11 @@ final class PhotoKinUITests: XCTestCase {
                 XCTAssertTrue(sample.waitForExistence(timeout: 5))
                 sample.tap()
                 XCTAssertTrue(app.navigationBars["Similar Photos"].waitForExistence(timeout: 5))
-                XCTAssertTrue(app.sliders.firstMatch.exists)
+                let slider = app.sliders.firstMatch
+                XCTAssertTrue(slider.exists)
+                slider.adjust(toNormalizedSliderPosition: 0.95)
+                let matches = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Match score"))
+                XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 20))
                 app.navigationBars.buttons["Explore"].tap()
             }
         }
