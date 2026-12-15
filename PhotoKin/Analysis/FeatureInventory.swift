@@ -10,7 +10,7 @@ actor FeatureInventory {
     private let version: String
 
     init(path: String = URL.cachesDirectory.appendingPathComponent("PhotoKin.sqlite").path,
-         version: String = "384-v1-" + ProcessInfo.processInfo.operatingSystemVersionString) {
+         version: String = "384-v2-" + ProcessInfo.processInfo.operatingSystemVersionString) {
         self.path = path
         self.version = version
     }

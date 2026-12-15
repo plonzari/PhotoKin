@@ -185,8 +185,9 @@ struct ExploreView: View {
                             NavigationLink(value: photo) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     PhotoThumbnail(library: library, photo: photo)
+                                    PlaceCaption(library: library, photo: photo)
                                     if let date = photo.date {
-                                        Text(date, format: .dateTime.month(.abbreviated).day().year())
+                                        Text(date, format: .dateTime.month(.abbreviated).day().year().hour().minute())
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)
                                     }
@@ -274,6 +275,32 @@ struct PhotoThumbnail: View {
             if case let .image(loaded) = result, !Task.isCancelled, library.isCurrent(scope) {
                 loadedScope = scope
                 thumbnail = loaded
+            }
+        }
+    }
+}
+
+struct PlaceCaption: View {
+    let library: PhotoLibrary
+    let photo: LibraryPhoto
+    @State private var caption: (PhotoReadScope, String, String)?
+
+    var body: some View {
+        let scope = library.scope
+        VStack(alignment: .leading) {
+            if photo.live { Text("Live Photo") }
+            if photo.burst { Text("Burst") }
+            if let caption, caption.0 == scope, caption.1 == photo.id {
+                Text(caption.2).lineLimit(2)
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .task(id: scope) {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            if let city = await library.city(for: photo, scope: scope) {
+                caption = (scope, photo.id, city)
             }
         }
     }

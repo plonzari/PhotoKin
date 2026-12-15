@@ -12,6 +12,9 @@ struct PhotoSearchView: View {
     @State private var mode: SearchMode
     @State private var request: PhotoSearchRequest?
     @State private var search = PhotoSearch()
+    @State private var review = MatchReview()
+    @State private var byQuality = false
+    @State private var assessment: Bool?
     @State private var initialRevision: Int
 
     init(library: PhotoLibrary, seed: LibraryPhoto, initialMode: SearchMode = .visual) {
@@ -45,6 +48,9 @@ struct PhotoSearchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: activeRequest) {
             guard let activeRequest else { return }
+            assessment = nil
+            review = MatchReview()
+            byQuality = false
             await search.run(activeRequest, seed: seed, library: library) { image in
                 try? await SearchModes.feature(for: image, mode: activeRequest.mode)
             } score: { reference, comparison in
@@ -103,7 +109,10 @@ struct PhotoSearchView: View {
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(ranked) { match in
+                    if search.phase == .finished, !ranked.isEmpty, let request {
+                        reviewControls(ranked, request: request)
+                    }
+                    ForEach(review.ordered(ranked, byQuality: byQuality)) { match in
                         NavigationLink {
                             PhotoPreview(library: library, photo: match.photo, comparison: seed)
                         } label: {
@@ -154,6 +163,42 @@ struct PhotoSearchView: View {
         }
     }
 
+    @ViewBuilder
+    private func reviewControls(_ ranked: [PhotoMatch], request: PhotoSearchRequest) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if review.busy {
+                ProgressView("Reviewing on this iPhone")
+                Button("Cancel review") { assessment = nil }
+            } else {
+                Button("Estimate quality for top 12") { assessment = false }
+                if !review.quality.isEmpty {
+                    Toggle("Order by estimated quality", isOn: $byQuality)
+                }
+                if mode == .moment || mode == .subject {
+                    if review.model.available {
+                        Button("Compare top 3 with Apple Intelligence on this iPhone") {
+                            byQuality = false
+                            assessment = true
+                        }
+                        .disabled(review.attempted.count >= 3)
+                    } else {
+                        Text("On-device image model unavailable. Numerical results are shown.").font(.caption)
+                    }
+                }
+            }
+            if !review.message.isEmpty { Text(review.message).font(.caption) }
+        }
+        .buttonStyle(.borderless)
+        .task(id: assessment) {
+            guard let semantic = assessment else { return }
+            await review.assess(ranked, request: request, seed: seed, library: library, semantic: semantic)
+            if !Task.isCancelled {
+                byQuality = !semantic
+                assessment = nil
+            }
+        }
+    }
+
     private func searchButton(in scope: PhotoReadScope) -> some View {
         Button("Search again") { request = PhotoSearchRequest(scope: scope, mode: mode) }
     }
@@ -164,6 +209,13 @@ struct PhotoSearchView: View {
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
+                PlaceCaption(library: library, photo: photo)
+                if let score = review.quality[photo.id] {
+                    Text("Estimated quality \(score.formatted(.percent))").font(.caption)
+                }
+                if let same = review.answers[photo.id] {
+                    Text(same ? "Model suggests a match" : "Model suggests a difference").font(.caption)
+                }
                 if let date = photo.date {
                     Text(date, format: .dateTime.year().month(.abbreviated).day().hour().minute())
                         .font(.caption)

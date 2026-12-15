@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import ImageIO
 import Observation
 import Photos
 import UIKit
@@ -14,6 +15,8 @@ struct LibraryPhoto: Identifiable, Hashable, Sendable, Codable {
     var modificationDate: Date? = nil
     var latitude: Double? = nil
     var longitude: Double? = nil
+    var live = false
+    var burst = false
 }
 
 struct PhotoReadScope: Hashable, Sendable {
@@ -78,6 +81,7 @@ protocol PhotoLibraryReading: AnyObject {
     var onChange: (@MainActor () -> Void)? { get set }
     func requestAuthorization() async
     func albums() -> [LibraryAlbum]
+    func city(for photo: LibraryPhoto) async -> String?
     func reload(dateRange: PhotoDateRange?, albumID: String?) -> Int
     func photos(in range: Range<Int>) -> [LibraryPhoto]
     func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> PhotoImageResult
@@ -86,6 +90,7 @@ protocol PhotoLibraryReading: AnyObject {
 extension PhotoLibraryReading {
     var hasPendingChange: Bool { false }
     func albums() -> [LibraryAlbum] { [] }
+    func city(for photo: LibraryPhoto) async -> String? { nil }
 }
 
 @MainActor
@@ -253,6 +258,12 @@ final class PhotoLibrary {
         catch { if scope == self.scope { inventoryFailed = true } }
     }
 
+    func city(for photo: LibraryPhoto, scope: PhotoReadScope) async -> String? {
+        guard isCurrent(scope), !Task.isCancelled else { return nil }
+        let name = await reader.city(for: photo)
+        return isCurrent(scope) && !Task.isCancelled ? name : nil
+    }
+
     func showOlderPhotos() {
         let start = photos.count
         photos += visiblePhotos(in: start..<min(start + Self.pageSize, count))
@@ -332,6 +343,34 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
         _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
     }
 
+    func city(for photo: LibraryPhoto) async -> String? {
+        guard authorization == .authorized || authorization == .limited else { return nil }
+        let fetch = PHFetchOptions()
+        fetch.includeAllBurstAssets = true
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [photo.id], options: fetch).firstObject,
+              asset.modificationDate == photo.modificationDate else { return nil }
+        let options = PHContentEditingInputRequestOptions()
+        options.isNetworkAccessAllowed = false
+        let (urls, continuation) = AsyncStream<URL>.makeStream()
+        let token = asset.requestContentEditingInput(with: options) { input, _ in
+            if let url = input?.fullSizeImageURL, url.isFileURL { continuation.yield(url) }
+            continuation.finish()
+        }
+        for await url in urls {
+            guard !Task.isCancelled else { break }
+            return await Task.detached(priority: .utility) { () -> String? in
+                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let fields = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+                      let iptc = fields[kCGImagePropertyIPTCDictionary as String] as? [String: Any],
+                      let city = iptc[kCGImagePropertyIPTCCity as String] as? String else { return nil }
+                let name = city.trimmingCharacters(in: .whitespacesAndNewlines)
+                return name.isEmpty ? nil : String(name.prefix(80))
+            }.value
+        }
+        if Task.isCancelled { asset.cancelContentEditingInputRequest(token) }
+        return nil
+    }
+
     func albums() -> [LibraryAlbum] {
         guard authorization == .authorized else { return [] }
         let collections = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil)
@@ -391,7 +430,9 @@ private final class SystemPhotoReader: NSObject, PhotoLibraryReading, PHPhotoLib
                 isFavorite: asset.isFavorite,
                 modificationDate: asset.modificationDate,
                 latitude: asset.location?.coordinate.latitude,
-                longitude: asset.location?.coordinate.longitude
+                longitude: asset.location?.coordinate.longitude,
+                live: asset.mediaSubtypes.contains(.photoLive),
+                burst: asset.burstIdentifier != nil
             )
         }
     }

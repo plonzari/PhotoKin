@@ -37,7 +37,7 @@ struct GroupsView: View {
                     Section {
                         if let switchMode {
                             Picker("Group type", selection: Binding(get: { mode }, set: switchMode)) {
-                                Text("Similar").tag(SearchMode.visual)
+                                Text("Duplicates").tag(SearchMode.visual)
                                 Text("Same moment").tag(SearchMode.moment)
                             }
                             .pickerStyle(.segmented)
@@ -67,7 +67,7 @@ struct GroupsView: View {
                             Button("Browse Photos", action: browse)
                         }
                     } footer: {
-                        Text("Groups use accessible photos in the current filters. Scores are relative and comparisons happen on this iPhone.")
+                        Text("Groups are suggestions. Review details before removal. Groups use accessible photos in the current filters. Scores are relative and comparisons happen on this iPhone.")
                     }
 
                     if finder.scope == library.scope {
@@ -103,6 +103,7 @@ struct GroupsView: View {
                                                 }
                                             }
                                         }
+                                        PlaceCaption(library: library, photo: photo)
                                         Toggle("Select for removal", isOn: Binding(
                                             get: { selected.contains(photo) },
                                             set: { include in

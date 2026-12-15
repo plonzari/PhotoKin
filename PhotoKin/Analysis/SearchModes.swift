@@ -13,8 +13,8 @@ enum SearchMode: String, CaseIterable, Identifiable {
 }
 
 enum SearchFeature: Codable, Sendable {
-    case visual(FeaturePrintObservation)
-    case moment(FeaturePrintObservation, [String: Double])
+    case visual(FeaturePrintObservation, CopySignature)
+    case moment(FeaturePrintObservation, [String: Double], [Double]?)
     case subject([String: Double])
     case appearance([Double])
 }
@@ -22,9 +22,9 @@ enum SearchFeature: Codable, Sendable {
 enum SearchModes {
     static func proposalKeys(for feature: SearchFeature) -> [String] {
         switch feature {
-        case let .visual(print):
-            return projectionKeys(for: print, prefix: "visual")
-        case let .moment(print, labels):
+        case let .visual(print, signature):
+            return projectionKeys(for: print, prefix: "visual") + signature.keys
+        case let .moment(print, labels, _):
             return projectionKeys(for: print, prefix: "moment") + labelKeys(labels, prefix: "moment")
         case let .subject(labels):
             return labelKeys(labels, prefix: "subject")
@@ -85,11 +85,12 @@ enum SearchModes {
         switch mode {
         case .visual:
             guard let feature = try await VisualSimilarity.feature(for: image) else { return nil }
-            return .visual(feature)
+            guard let pixels = raster(image) else { return nil }
+            return .visual(feature, CopySignature(rgba: pixels))
         case .moment:
             guard let feature = try await VisualSimilarity.feature(for: image),
                   let labels = try await classifications(for: image) else { return nil }
-            return .moment(feature, labels)
+            return .moment(feature, labels, await pose(image))
         case .subject:
             guard let labels = try await classifications(for: image) else { return nil }
             return .subject(labels)
@@ -101,15 +102,18 @@ enum SearchModes {
 
     static func similarity(_ first: SearchFeature, _ second: SearchFeature) -> Double? {
         switch (first, second) {
-        case let (.visual(a), .visual(b)):
+        case let (.visual(a, _), .visual(b, _)):
             guard let distance = try? a.distance(to: b) else { return nil }
             return VisualSimilarity.score(forDistance: distance)
-        case let (.moment(a, labelsA), .moment(b, labelsB)):
+        case let (.moment(a, labelsA, poseA), .moment(b, labelsB, poseB)):
             guard let distance = try? a.distance(to: b),
                   let visual = VisualSimilarity.score(forDistance: distance),
                   let subject = similarity(.subject(labelsA), .subject(labelsB)),
                   subject > 0 else { return nil }
-            return 0.7 * visual + 0.3 * subject
+            let combined = 0.7 * visual + 0.3 * subject
+            guard let poseA, let poseB, poseA.count == poseB.count, !poseA.isEmpty else { return combined }
+            let delta = zip(poseA, poseB).reduce(0.0) { $0 + abs($1.0 - $1.1) }
+            return 0.85 * combined + 0.15 * exp(-delta / Double(poseA.count))
         case let (.subject(a), .subject(b)):
             let dot = a.reduce(0.0) { $0 + $1.value * (b[$1.key] ?? 0) }
             let firstNorm = sqrt(a.values.reduce(0.0) { $0 + $1 * $1 })
@@ -157,7 +161,26 @@ enum SearchModes {
     }
 
     @MainActor
-    private static func appearance(for image: UIImage) -> [Double]? {
+    private static func pose(_ image: UIImage) async -> [Double]? {
+        guard let pixels = image.cgImage,
+              let people = try? await DetectHumanBodyPoseRequest().perform(
+                  on: pixels, orientation: VisualSimilarity.orientation(of: image)
+              ), people.count == 1, let person = people.first else { return nil }
+        let names: [HumanBodyPoseObservation.JointName] = [
+            .leftShoulder, .rightShoulder, .leftElbow, .rightElbow, .leftWrist, .rightWrist
+        ]
+        let joints = names.compactMap { person.joint(for: $0) }.filter { $0.confidence > 0.5 }
+        guard joints.count == names.count else { return nil }
+        let scale = joints[0].distance(to: joints[1])
+        guard scale > 0.03 else { return nil }
+        let origin = joints[0].location
+        return joints.flatMap { joint in
+            [Double((joint.location.x - origin.x) / scale), Double((joint.location.y - origin.y) / scale)]
+        }
+    }
+
+    @MainActor
+    static func raster(_ image: UIImage) -> [UInt8]? {
         let size = 24
         var pixels = [UInt8](repeating: 0, count: size * size * 4)
         let colorSpace = CGColorSpaceCreateDeviceRGB()
@@ -172,7 +195,13 @@ enum SearchModes {
             UIGraphicsPopContext()
             return true
         }
-        guard rendered else { return nil }
+        return rendered ? pixels : nil
+    }
+
+    @MainActor
+    private static func appearance(for image: UIImage) -> [Double]? {
+        guard let pixels = raster(image) else { return nil }
+        let size = 24
 
         var features = [Double](repeating: 0, count: 4 * 3 + 3 * 8 + 4)
         for y in 0..<size {

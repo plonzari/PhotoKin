@@ -120,6 +120,9 @@ final class PhotoGroups {
                     for member in groupedIndices[group] {
                         let other = try await store.record(at: member)
                         guard !Task.isCancelled, groupingID == id, library.isCurrent(scope) else { return }
+                        if case let .visual(_, first) = item.feature,
+                           case let .visual(_, second) = other.feature,
+                           !first.agrees(with: second) { break }
                         let value = SearchModes.similarity(item.feature, other.feature).map {
                             SearchModes.adjusted($0, mode: mode, first: item.photo, second: other.photo)
                         }
