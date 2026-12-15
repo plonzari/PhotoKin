@@ -1,10 +1,10 @@
 # PhotoKin handoff
 
-**2026-12-15 · M1 implemented locally · CI and iPhone acceptance pending**
+**2026-12-15 · M1 compiled and tested on the first revision · IPA and iPhone acceptance pending**
 
 ## Current state
 
-The existing Git repository is on an unborn `main` branch with no GitHub remote. All six M0 documents were present as local files when M1 began. M1 adds the SwiftUI shell without moving the checkout or creating another Git repository.
+The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKin](https://github.com/plonzari/PhotoKin). All six M0 documents were present as local files when M1 began. The first commit, `547e829ed4146c847bc6fbca8451f3926c40b0ff`, includes them and uses a GitHub `noreply` author address.
 
 ## M1 work
 
@@ -18,18 +18,17 @@ The existing Git repository is on an unborn `main` branch with no GitHub remote.
 | Check | Result |
 | --- | --- |
 | Runner inventory and tools | GitHub lists `xcode-27` as a standard hosted runner. Its inventory includes Xcode 27.2 and iPhone 18 Pro simulators on iOS 27.0 and 27.2. XcodeGen 2.49.1 asset digest and the two action release commits were reviewed. See [CI references](README.md#github-actions-build-contract-for-m1). |
-| Local validation | Windows checks passed for simulator selection with synthetic inputs, IPA layout, checksum and rejection cases with mocked macOS tools, the opaque 1024 px icon, Markdown links and public file review using a temporary Git index. Real XcodeGen, Swift compilation, XCTest and the device Mach-O still require the macOS run. |
-| GitHub repository and revision | Pending. Local `main` has no commits or remote. Publish the existing checkout after signing in to GitHub Desktop. |
-| XcodeGen project generation and Swift/XCTest compilation | Unrun. Windows does not have Xcode 27 and a GitHub Actions run is not yet available. |
-| Simulator tests, unsigned Release and downloadable IPA | Unrun for the same reason. No run URL, tested commit, test totals or artifact exists. |
+| Local validation | Windows checks passed for synthetic simulator selection, the 1024 px icon, Markdown links, public file review and IPA validation with mocked macOS tools. The icon regression check accepts the generated `AppIcon76x76@2x~ipad.png` while rejecting an app with `UIDeviceFamily` other than `[1]`. |
+| GitHub repository and revision | GitHub Actions ran on the first commit, `547e829ed4146c847bc6fbca8451f3926c40b0ff`. |
+| XcodeGen project generation and Swift/XCTest compilation | Passed in [Actions run 1](https://github.com/plonzari/PhotoKin/actions/runs/49444109567) with Xcode 27.2. The simulator tests passed on iPhone 18 Pro, iOS 27.2, with 2 passed, 0 failed and 0 skipped. The unsigned iPhone Release build completed. |
+| IPA validation and downloadable artifact | [Run 1](https://github.com/plonzari/PhotoKin/actions/runs/49444109567/job/152200675308#step:7:12) rejected an Xcode-generated `AppIcon76x76@2x~ipad.png`. No artifact was uploaded. The follow-up allows the generated icon suffix and still validates the iPhone device family from the built plist. A fresh run is required. |
 | iPhone 18 Pro | Unverified. Check pairing, signing, first launch, tab navigation, inscriptions, installed ID, update and refresh on the actual device. |
 
 ### Remaining M1 steps
 
-1. Publish the existing local repository with [GitHub Desktop](INSTALLATION.md#1-publish-the-existing-repository). Verify the selected commit files and public author email.
-2. Observe the first `main` run. Record its link, exact commit, toolchain, test totals, and artifact name or the precise failure. Review the packaged file list and checksum before local signing.
-3. Use a free Apple Account to [sign, install and verify](INSTALLATION.md#5-sign-over-usb-and-verify-the-phone). Sideloadly advertises iOS 27 support. Compatibility on the actual point release and retention of `com.sorin.photokin` remain open. Record the user's confirmation of all five tabs and both inscriptions.
-4. Confirm a [new build installs in place and retains Settings, then verify refresh](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed). Keep M1 open until CI and the hardware gates pass. M2 is the read-only library and browser after acceptance.
+1. Push the package correction and observe the resulting [Actions run](https://github.com/plonzari/PhotoKin/actions). Record the link, exact commit, toolchain, test totals and artifact name or precise failure. Review the packaged file list and checksum before local signing.
+2. Use a free Apple Account to [sign, install and verify](INSTALLATION.md#5-sign-over-usb-and-verify-the-phone). Sideloadly advertises iOS 27 support. Compatibility on the actual point release and retention of `com.sorin.photokin` remain open. Record the user's confirmation of all five tabs and both inscriptions.
+3. Confirm a [new build installs in place and retains Settings, then verify refresh](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed). Keep M1 open until CI and the hardware gates pass. M2 is the read-only library and browser after acceptance.
 
 ## M0 evidence
 
