@@ -63,7 +63,7 @@ struct GroupsView: View {
                             Button("Browse Photos", action: browse)
                         }
                     } footer: {
-                        Text("Groups use up to the \(PhotoLibrary.searchLimit) newest accessible photos in the current filters. Scores are relative and comparisons happen on this iPhone.")
+                        Text("Groups use accessible photos in the current filters. Scores are relative and comparisons happen on this iPhone.")
                     }
 
                     if finder.scope == library.scope {
@@ -72,7 +72,7 @@ struct GroupsView: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
-                        let groups = finder.groups(threshold: threshold.wrappedValue)
+                        let groups = finder.groups
                         ForEach(groups) { group in
                             Section {
                                 ForEach(group.photos) { photo in
@@ -100,7 +100,12 @@ struct GroupsView: View {
                                 }
                             }
                         }
-                        if !finder.isRunning && finder.completed && groups.isEmpty {
+                        if finder.failed {
+                            Text("Grouping failed. Try finding groups again.")
+                        } else if finder.isGrouping {
+                            ProgressView("Comparing photos", value: Double(finder.groupingProgress),
+                                         total: Double(max(1, finder.total - finder.unavailable)))
+                        } else if !finder.isRunning && finder.completed && groups.isEmpty {
                             Text("No groups at this threshold. Try a broader setting.")
                                 .foregroundStyle(.secondary)
                         } else if !finder.isRunning && !finder.completed && finder.progress > 0 {
@@ -127,6 +132,11 @@ struct GroupsView: View {
             .onChange(of: mode) { _, _ in
                 request = nil
                 finder.invalidate()
+            }
+            .task(id: finder.completed ? threshold.wrappedValue : nil) {
+                guard finder.completed, let request else { return }
+                await finder.regroup(library: library, mode: request.mode,
+                                     scope: request.scope, threshold: threshold.wrappedValue)
             }
             .task(id: request) {
                 guard let request else { return }

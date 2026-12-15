@@ -67,3 +67,14 @@ Sideloadly is third-party software. Its site listed version **0.80.0** and adver
 2. With iCloud downloads off, open **Clean → Browse Photos** and grant access to selected photos. Select two disposable local images and one copy in the limited picker. Tap the seed. Expect a local comparison, adjustable **Similarity**, and a usable preview. While comparison is still running, try **Cancel search**. Progress should stop and any still-authorized partial matches may remain. Tap **Search again** to retry.
 3. In **Explore → Manage selected photos**, remove the seed or a known match. Expect the browser to show only current selections. For a stronger check, open a photo preview, leave PhotoKin and open iOS **Settings → Apps → PhotoKin → Photos → None**, then return. Expect no old preview, matches or progress and an access-off message. Restore the access level you want before continuing.
 4. If you choose to test iCloud on Wi-Fi, enable **PhotoKin → Settings → Download from iCloud**, begin another search or open a preview, then switch to Settings and disable downloads before returning. A pending search or preview must clear if still open and require **Search again** or **Load preview**. Local photos remain usable. Build and test results give separate evidence about requests already in flight.
+
+## 9. Install an archived experiment
+
+1. Open [Releases](https://github.com/plonzari/PhotoKin/releases), choose the highest experimental build and attempt, expand **Assets** and download **PhotoKin-unsigned.ipa**, **PhotoKin-unsigned.ipa.sha256** and **build.json** to an empty folder.
+2. Open that folder in Explorer, right-click empty space and choose **Open in Terminal**. Run the following in PowerShell.
+
+    Get-FileHash .\PhotoKin-unsigned.ipa -Algorithm SHA256
+    Get-Content .\PhotoKin-unsigned.ipa.sha256, .\build.json
+
+3. Check all three hashes agree with the linked Actions run summary. Stop on any mismatch. Follow sections 4–6 with the same account and bundle identifier. Keep the unsigned file unchanged for section 7.
+4. In Settings → About verify version and build. In Explore choose a disposable sample, intersect album and date filters, switch modes and compare a match. Try limited access and check excluded items disappear. Check favorite protection and cancel removal before submitting. Real deletion needs separate authorization.

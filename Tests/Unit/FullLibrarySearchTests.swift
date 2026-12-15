@@ -31,7 +31,7 @@ struct FullLibrarySearchTests {
 }
 
 @MainActor
-private final class SearchReader: PhotoLibraryReading {
+final class SearchReader: PhotoLibraryReading {
     let count: Int
     var authorization: PHAuthorizationStatus = .authorized
     var onChange: (@MainActor () -> Void)?

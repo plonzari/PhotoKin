@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 struct PhotoGroup: Identifiable {
     let photos: [LibraryPhoto]
@@ -40,7 +41,10 @@ final class PhotoGroups {
         failed = false
     }
 
-    func scan(library: PhotoLibrary, mode: SearchMode, scope: PhotoReadScope) async {
+    func scan(library: PhotoLibrary, mode: SearchMode, scope: PhotoReadScope,
+              extract: @MainActor (UIImage, SearchMode) async throws -> SearchFeature? = {
+                  try await SearchModes.feature(for: $0, mode: $1)
+              }) async {
         guard library.isCurrent(scope), !Task.isCancelled else { return }
         invalidate()
         let id = UUID()
@@ -60,7 +64,7 @@ final class PhotoGroups {
                     let result = await library.image(for: photo, size: 384, fit: true, in: scope)
                     guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
                     if case let .image(image) = result {
-                        let feature = try? await SearchModes.feature(for: image, mode: mode)
+                        let feature = try? await extract(image, mode)
                         guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
                         if let feature {
                             let keys = SearchModes.proposalKeys(for: feature)

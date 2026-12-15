@@ -1,21 +1,23 @@
 import Testing
+import UIKit
 @testable import PhotoKin
 
+@MainActor
 struct PhotoGroupsTests {
     @Test
-    @MainActor
-    func groupsRequireEveryPairToMeetThreshold() {
-        let photos = ["a", "b", "c"].enumerated().map {
-            LibraryPhoto(id: $0.element, index: $0.offset, date: nil, isFavorite: false)
+    func groupsRequireEveryPairToMeetThreshold() async {
+        let reader = SearchReader(count: 3)
+        let library = PhotoLibrary(reader: reader)
+        library.reload()
+        let finder = PhotoGroups()
+        await finder.scan(library: library, mode: .appearance, scope: library.scope) { image, _ in
+            .appearance([(Double(image.size.width) - 1) * 0.15])
         }
-        let scores: [[Double?]] = [
-            [nil, 0.9, 0.2],
-            [0.9, nil, 0.9],
-            [0.2, 0.9, nil]
-        ]
-        let groups = PhotoGroups.groups(photos: photos, scores: scores, threshold: 0.8)
-        #expect(groups.count == 1)
-        #expect(groups[0].photos.map(\.id) == ["a", "b"])
-        #expect(PhotoGroups.groups(photos: photos, scores: scores, threshold: 0.95).isEmpty)
+        await finder.regroup(library: library, mode: .appearance, scope: library.scope, threshold: 0.8)
+        #expect(finder.groups.map { $0.photos.map(\.id) } == [["photo-0", "photo-1"]])
+        await finder.regroup(library: library, mode: .appearance, scope: library.scope, threshold: 0.95)
+        #expect(finder.groups.isEmpty)
+        #expect(!finder.failed)
+        #expect(reader.requested.count == 3)
     }
 }

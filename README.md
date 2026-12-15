@@ -2,7 +2,7 @@
 
 PhotoKin is a native iPhone app for finding and comparing similar photos. It analyzes photos on the device. The main screen and About both say **Inspired by Nicu**.
 
-**Try visual search.** In **Clean**, tap **Browse Photos**, allow full or selected photo access, and tap a photo in **Explore**. PhotoKin compares it on the iPhone with up to 200 accessible photos nearby in capture-date order. Move the **Similarity** slider to filter the results. **Settings → Download from iCloud** is optional and starts off. Photos saved from Google Photos into Apple Photos can enter the same library. The app reads your library and leaves editing and deletion for later. See [Progress](PROGRESS.md) for the current IPA and iPhone evidence.
+**Explore photos.** Stable 0.2.1 compares up to 200 nearby photos. Experimental 0.2.2 adds filtered library searches, visual, moment, subject and appearance comparisons, grouping and individual removal after review. Deletion can sync to other devices. Downloads from iCloud start off. See [Progress](PROGRESS.md) for validation.
 
 | Start here | Use it for |
 | --- | --- |
@@ -71,3 +71,9 @@ The normal cycle is to commit and push source, download the CI artifact, install
 ## Sign, install and update on iPhone
 
 Follow the [Windows and iPhone checklist](INSTALLATION.md#3-prepare-the-free-apple-account). The first installation uses a USB cable and a free Apple Account. Confirm the installed ID in **Settings → About** before relying on in-place updates. Use the same identity for subsequent builds and refresh before provisioning expires. Keep verified builds during testing for recovery and check cache compatibility before downgrading in later milestones.
+
+### Permanent downloads
+
+[Latest confirmed build](https://github.com/plonzari/PhotoKin/releases/latest) · [Unsigned stable IPA](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) · [Experimental archives](https://github.com/plonzari/PhotoKin/releases)
+
+Successful main pushes archive the same tested package under experimental-BUILD-ATTEMPT. Check build.json for the source revision and SHA-256. Only owner-confirmed hardware builds qualify for stable promotion.
