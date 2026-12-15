@@ -210,7 +210,9 @@ private final class SamplePhotoReader: PhotoLibraryReading {
 
     func image(for photo: LibraryPhoto, size: CGFloat, fit: Bool, download: Bool) async -> UIImage? {
         guard let sample = SampleLibrary.items.first(where: { $0.id == photo.id }) else { return nil }
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format)
         return renderer.image { context in
             UIColor.systemIndigo.setFill()
             context.fill(CGRect(x: 0, y: 0, width: size, height: size))

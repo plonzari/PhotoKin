@@ -25,8 +25,10 @@ final class PhotoKinUITests: XCTestCase {
                 let slider = app.sliders.firstMatch
                 XCTAssertTrue(slider.exists)
                 slider.adjust(toNormalizedSliderPosition: 0.95)
-                let matches = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Match score"))
-                XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 20))
+                let match = app.descendants(matching: .any)["similar-photo-result"].firstMatch
+                if !match.waitForExistence(timeout: 20) {
+                    XCTFail("No match in the synthetic library. Visible text: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
+                }
                 app.navigationBars.buttons["Explore"].tap()
             }
         }
