@@ -39,7 +39,7 @@ actor GroupFeatureStore {
     private let database: GroupDatabase
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
-    private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
 
     init() throws {
         database = try GroupDatabase()
@@ -53,9 +53,7 @@ actor GroupFeatureStore {
         }
         defer { sqlite3_finalize(statement) }
         sqlite3_bind_int64(statement, 1, sqlite3_int64(index))
-        let bound = payload.withUnsafeBytes { bytes in
-            sqlite3_bind_blob(statement, 2, bytes.baseAddress, Int32(bytes.count), transient)
-        }
+        let bound = bindPayload(payload, to: statement)
         guard bound == SQLITE_OK, sqlite3_step(statement) == SQLITE_DONE else {
             throw GroupFeatureStoreError.database
         }
@@ -68,7 +66,7 @@ actor GroupFeatureStore {
         for key in Set(keys) {
             sqlite3_reset(bucket)
             sqlite3_clear_bindings(bucket)
-            let result = key.withCString { sqlite3_bind_text(bucket, 1, $0, -1, transient) }
+            let result = bindKey(key, to: bucket)
             sqlite3_bind_int64(bucket, 2, sqlite3_int64(index))
             guard result == SQLITE_OK, sqlite3_step(bucket) == SQLITE_DONE else {
                 throw GroupFeatureStoreError.database
@@ -100,7 +98,7 @@ actor GroupFeatureStore {
         for key in Set(keys) {
             sqlite3_reset(statement)
             sqlite3_clear_bindings(statement)
-            let result = key.withCString { sqlite3_bind_text(statement, 1, $0, -1, transient) }
+            let result = bindKey(key, to: statement)
             sqlite3_bind_int64(statement, 2, sqlite3_int64(index))
             guard result == SQLITE_OK else { throw GroupFeatureStoreError.database }
             var status = sqlite3_step(statement)
@@ -111,5 +109,19 @@ actor GroupFeatureStore {
             guard status == SQLITE_DONE else { throw GroupFeatureStoreError.database }
         }
         return candidates.sorted()
+    }
+}
+
+// SQLite copies the buffer before each synchronous binding returns.
+private func bindPayload(_ data: Data, to statement: OpaquePointer?) -> Int32 {
+    data.withUnsafeBytes { bytes in
+        sqlite3_bind_blob(statement, 2, bytes.baseAddress, Int32(bytes.count),
+                          unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+    }
+}
+
+private func bindKey(_ key: String, to statement: OpaquePointer?) -> Int32 {
+    key.withCString {
+        sqlite3_bind_text(statement, 1, $0, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
     }
 }
