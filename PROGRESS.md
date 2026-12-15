@@ -1,6 +1,6 @@
 # PhotoKin handoff
 
-**2026-12-15 · M1 CI and unsigned IPA passed · Public visibility and iPhone acceptance pending**
+**2026-12-15 · Read-only Photos and first similarity search implemented · Xcode run pending**
 
 ## Current state
 
@@ -8,7 +8,11 @@ The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKi
 
 ## M1 work
 
-- [PhotoKin](PhotoKin) contains the five native tabs, both inscriptions, an opaque app icon, a deterministic sample list and Settings → About with version, build and effective bundle ID. The favorite-protection preference defaults to on. M1 uses no Photos permissions or access and implements no analysis, models or deletion.
+The user moved read-only browsing, visual search and its adjustable threshold into one release while the original signing acceptance remains tracked below. Version `0.2.0` implements on-demand Photos permission, selected and full access, a paged gallery, image previews, and a single on-device Vision search over up to 200 accessible photos near the chosen seed in capture-date order. The threshold persists and filters computed matches immediately. Optional iCloud downloads start off. The source and unsigned bundle ID stay `com.sorin.photokin`.
+
+The app implements no photo mutations. Separate search modes, date and album filters, durable indexing and Google Photos integration remain future work. Added a comparison ranking test and extended the synthetic UI test to cover choosing a seed and showing the threshold slider. Local Windows and GitHub Actions results are tracked after validation.
+
+- M1 delivered the five native tabs, both inscriptions, the icon, a deterministic sample list, and Settings → About with version, build and effective bundle ID. The favorite-protection preference defaults to on.
 - [project.yml](project.yml) defines Swift 6, iOS 27.0, iPhone, `com.sorin.photokin` and the shared PhotoKin scheme. [Tests](Tests) contain a Swift Testing fixture identity test and an XCTest UI navigation and dedication test.
 - [The iOS workflow](.github/workflows/ios.yml), [CI scripts](Scripts) and [.gitignore](.gitignore) define a standard Xcode 27 ARM64 runner, checksum-pinned XcodeGen, simulator selection, Release device build, unsigned package inspection and artifact output. The build number is the workflow run number. Each upload has a seven-day retention period.
 - [README.md](README.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md) describe the implemented shell and delivery. [INSTALLATION.md](INSTALLATION.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) cover the Windows and iPhone steps.

@@ -2,7 +2,7 @@
 
 PhotoKin is a planned native iPhone app for finding similar photos, comparing them and manually removing unwanted copies. It will analyze photos on the device. The main screen and About will both say **Inspired by Nicu**.
 
-**M1 implements the first native shell.** Clean, Subjects, Aesthetics, Explore and Settings open without Photos access. Explore shows synthetic examples. See [Progress](PROGRESS.md) for the status of CI, the IPA and iPhone acceptance.
+**Try visual search.** In **Clean**, tap **Browse Photos**, allow full or selected photo access, and tap a photo in **Explore**. PhotoKin compares it on the iPhone with up to 200 accessible photos nearby in capture-date order. Move the **Similarity** slider to filter the results. **Settings → Download from iCloud** is optional and starts off. Photos saved from Google Photos into Apple Photos can enter the same library. The app reads your library and leaves editing and deletion for later. See [Progress](PROGRESS.md) for the current IPA and iPhone evidence.
 
 | Start here | Use it for |
 | --- | --- |

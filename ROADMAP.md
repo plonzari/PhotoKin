@@ -2,6 +2,8 @@
 
 Work in order. Each milestone keeps previous features working. References such as S1 point to [SPECIFICATION.md](SPECIFICATION.md). The current handoff is in [PROGRESS.md](PROGRESS.md).
 
+The first usable release pulls the core read-only browser from M2 and an initial visual threshold search from M4 into one delivery, at the user's request. The remaining M2 browser filters, M3 durable index, M4 duplicate-specific verification and all photo changes retain their separate acceptance work.
+
 ## Shared completion criteria
 
 - Review current official API documentation before coding. Run focused automated tests and the existing regression suite. Record results, unresolved issues and the next task. Update the six documents wherever behavior, decisions or instructions change.

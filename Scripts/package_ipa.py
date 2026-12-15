@@ -46,8 +46,8 @@ def validate_app(app, build_number):
     icon = info.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {})
     check(icon.get("CFBundleIconName") == "AppIcon", "Missing primary app icon in Info.plist.")
     check(
-        not any(key.startswith("NSPhotoLibrary") for key in info),
-        "M1 must ship without a Photos usage description.",
+        bool(info.get("NSPhotoLibraryUsageDescription")),
+        "Missing Photos usage description for the library browser.",
     )
 
     executable = app / info["CFBundleExecutable"]

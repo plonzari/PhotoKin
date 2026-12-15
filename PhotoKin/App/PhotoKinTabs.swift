@@ -6,6 +6,8 @@ struct PhotoKinTabs: View {
     }
 
     @State private var page: Page = .clean
+    @State private var library = PhotoLibrary.forApp()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $page) {
@@ -21,8 +23,14 @@ struct PhotoKinTabs: View {
                             ContentUnavailableView(
                                 "Find similar photos",
                                 systemImage: "square.on.square",
-                                description: Text("Duplicate and Same moment groups will appear here.")
+                                description: Text("Choose a photo and compare it with others on this iPhone.")
                             )
+
+                            Button("Browse Photos", systemImage: "photo.on.rectangle") {
+                                page = .explore
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .padding(.bottom)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -53,12 +61,16 @@ struct PhotoKinTabs: View {
             }
 
             Tab("Explore", systemImage: "magnifyingglass", value: Page.explore) {
-                ExploreView(samples: SampleLibrary.items)
+                ExploreView(library: library)
             }
 
             Tab("Settings", systemImage: "gearshape", value: Page.settings) {
                 SettingsView()
             }
+        }
+        .task { library.reload() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { library.reload() }
         }
     }
 }

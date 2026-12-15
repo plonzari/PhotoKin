@@ -1,22 +1,158 @@
+import Photos
 import SwiftUI
+import UIKit
 
 struct ExploreView: View {
-    let samples: [SampleLibrary.Item]
+    let library: PhotoLibrary
+    @State private var path: [LibraryPhoto] = []
+    @Environment(\.openURL) private var openURL
+    @AppStorage("downloadCloudPhotos") private var download = false
+
+    private let columns = [GridItem(.adaptive(minimum: 94), spacing: 10, alignment: .top)]
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(samples) { sample in
-                        Label(sample.title, systemImage: sample.symbol)
+        NavigationStack(path: $path) {
+            Group {
+                switch library.access {
+                case .authorized, .limited: browser
+                case .notDetermined: accessPrompt
+                case .denied:
+                    ContentUnavailableView {
+                        Label("Photos access is off", systemImage: "lock")
+                    } description: {
+                        Text("Allow selected photos or full access in Settings to use Explore.")
+                    } actions: {
+                        Button("Open Settings", action: openPhotoSettings)
                     }
-                } header: {
-                    Text("Sample library")
-                } footer: {
-                    Text("Photo selection and similarity search will be available in a later version.")
+                case .restricted:
+                    ContentUnavailableView("Photos access restricted", systemImage: "lock")
+                @unknown default:
+                    ContentUnavailableView("Photos unavailable", systemImage: "photo")
                 }
             }
             .navigationTitle("Explore")
+            .navigationDestination(for: LibraryPhoto.self) { photo in
+                PhotoSearchView(library: library, seed: photo)
+            }
+            .onChange(of: library.revision) { path.removeAll() }
+        }
+    }
+
+    private var accessPrompt: some View {
+        ContentUnavailableView {
+            Label("Explore your photos", systemImage: "photo.on.rectangle")
+        } description: {
+            Text("Choose which Apple Photos PhotoKin can read. Comparisons happen on this iPhone.")
+        } actions: {
+            Button("Allow Photos Access") {
+                Task { await library.requestAccess() }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private var browser: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if library.access == .limited {
+                    Button("Manage selected photos", systemImage: "photo.badge.plus", action: manageLimitedAccess)
+                }
+
+                if library.photos.isEmpty {
+                    ContentUnavailableView(
+                        "No photos to browse",
+                        systemImage: "photo",
+                        description: Text("Add photos to Apple Photos or share more of your library with PhotoKin.")
+                    )
+                } else {
+                    Text("Tap a photo to find similar ones.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(library.photos) { photo in
+                            NavigationLink(value: photo) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    PhotoThumbnail(library: library, photo: photo, download: download)
+                                    if let date = photo.date {
+                                        Text(date, format: .dateTime.month(.abbreviated).day().year())
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(photo.title ?? photo.date?.formatted() ?? "Photo")
+                        }
+                    }
+                    .id(library.revision)
+
+                    Text("\(library.photos.count) of \(library.count) photos")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if library.photos.count < library.count {
+                        Button("Show older photos", action: library.showOlderPhotos)
+                            .buttonStyle(.bordered)
+                    }
+                }
+            }
+            .padding()
+        }
+    }
+
+    private func manageLimitedAccess() {
+        let windowScene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        guard let controller = windowScene?.keyWindow?.rootViewController else {
+            openPhotoSettings()
+            return
+        }
+        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: controller)
+    }
+
+    private func openPhotoSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    }
+}
+
+struct PhotoThumbnail: View {
+    let library: PhotoLibrary
+    let photo: LibraryPhoto
+    let download: Bool
+    @State private var thumbnail: UIImage?
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .topTrailing) {
+                if let thumbnail {
+                    Image(uiImage: thumbnail)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Image(systemName: "photo")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if photo.isFavorite {
+                    Image(systemName: "heart.fill")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white)
+                        .padding(5)
+                        .background(.black.opacity(0.65), in: Circle())
+                        .padding(4)
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .background(.quaternary)
+            .clipShape(.rect(cornerRadius: 9))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+        .task(id: download) {
+            thumbnail = nil
+            let loaded = await library.image(for: photo, size: 336, download: download)
+            if !Task.isCancelled { thumbnail = loaded }
         }
     }
 }

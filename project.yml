@@ -14,11 +14,18 @@ targets:
     type: application
     platform: iOS
     sources: [PhotoKin]
+    info:
+      path: .build/PhotoKin-Info.plist
+      properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSPhotoLibraryUsageDescription: PhotoKin reads the photos you allow to show them and find similar images on this iPhone.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sorin.photokin
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "0.2.0"
         CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_KEY_CFBundleDisplayName: PhotoKin
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

@@ -3,14 +3,18 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage("protectFavorites") private var protectFavorites = true
+    @AppStorage("downloadCloudPhotos") private var downloadCloudPhotos = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Photo library") {
-                    Text("Library access will be available in a later version.")
-                        .foregroundStyle(.secondary)
+                Section {
+                    Toggle("Download from iCloud", isOn: $downloadCloudPhotos)
                     Toggle("Protect favorites", isOn: $protectFavorites)
+                } header: {
+                    Text("Photo library")
+                } footer: {
+                    Text("iCloud downloads can use cellular data. Comparisons run on this iPhone. PhotoKin only reads your library.")
                 }
 
                 NavigationLink("About") {

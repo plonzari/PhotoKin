@@ -5,6 +5,7 @@ final class PhotoKinUITests: XCTestCase {
     func testColdLaunchTabsAndAbout() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["--sample-library"]
         app.launch()
 
         XCTAssertTrue(app.navigationBars["Clean"].waitForExistence(timeout: 10))
@@ -17,7 +18,12 @@ final class PhotoKinUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 5))
 
             if tab == "Explore" {
-                XCTAssertTrue(app.staticTexts["Mountain illustration"].exists)
+                let sample = app.buttons["Mountain illustration"]
+                XCTAssertTrue(sample.waitForExistence(timeout: 5))
+                sample.tap()
+                XCTAssertTrue(app.navigationBars["Similar Photos"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.sliders.firstMatch.exists)
+                app.navigationBars.buttons["Explore"].tap()
             }
         }
 
