@@ -50,6 +50,32 @@ struct ScaleTests {
         guard let first, let second, let third,
               case let .visual(_, a) = first, case let .visual(_, b) = second,
               case let .visual(_, c) = third else { Issue.record("Missing Vision feature"); return }
+        if case let .visual(print, _) = first {
+            let item = LibraryPhoto(id: "fixture", index: 0, date: nil, isFavorite: false,
+                                    modificationDate: Date(timeIntervalSinceReferenceDate: 1))
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let originalStore = FeatureInventory(path: url.path)
+            try await originalStore.begin(1, authorized: true)
+            try await originalStore.stage([item], generation: 1)
+            try await originalStore.finish(1, completeLibrary: true)
+            let fixtures: [(SearchMode, SearchFeature)] = [
+                (.visual, first), (.moment, .moment(print, ["shape": 0.8], nil)),
+                (.subject, .subject(["shape": 0.8])), (.appearance, .appearance(Array(repeating: 0.5, count: 40)))
+            ]
+            for (mode, feature) in fixtures {
+                try await originalStore.save(feature, photo: item, mode: mode, generation: 1)
+            }
+            let reopened = FeatureInventory(path: url.path)
+            try await reopened.begin(2, authorized: true)
+            try await reopened.stage([item], generation: 2)
+            try await reopened.finish(2, completeLibrary: false)
+            for (mode, feature) in fixtures {
+                let hit = await reopened.read(item, mode: mode, generation: 2)
+                let restored = try #require(hit)
+                #expect(SearchModes.similarity(feature, restored) == SearchModes.similarity(feature, feature))
+            }
+        }
         #expect(a.agrees(with: b))
         #expect(!a.agrees(with: c))
         let score = try #require(SearchModes.similarity(first, second))

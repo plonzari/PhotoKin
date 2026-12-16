@@ -7,6 +7,20 @@ import UIKit
 @MainActor
 struct PhotoDeletionTests {
     @Test
+    func reviewNeedsPixelsForEachDistinctPick() {
+        let photos = (0..<40).map {
+            LibraryPhoto(id: String($0), index: $0, date: nil, isFavorite: false,
+                         modificationDate: Date(timeIntervalSince1970: 1))
+        }
+        let all = Set(photos.map(\.id))
+        let visible = all.subtracting(["39"])
+        #expect(!PhotoDeletionValidation.ready(photos, selected: [], seen: all, protectFavorites: true))
+        #expect(!PhotoDeletionValidation.ready(photos, selected: all, seen: visible, protectFavorites: true))
+        #expect(PhotoDeletionValidation.ready(photos, selected: visible, seen: visible, protectFavorites: true))
+        #expect(PhotoDeletionValidation.ready(photos, selected: all, seen: all, protectFavorites: true))
+    }
+
+    @Test
     func exactBatchOrNothing() async {
         let library = PhotoLibrary(reader: DeletionReader())
         library.reload()
@@ -91,6 +105,36 @@ struct PhotoDeletionTests {
     }
 
     @Test
+    func reviewNeedsPixelsForEachDistinctPick() {
+        let photos = (0..<40).map {
+            LibraryPhoto(id: String($0), index: $0, date: nil, isFavorite: false,
+                         modificationDate: Date(timeIntervalSince1970: 1))
+        }
+        let all = Set(photos.map(\.id))
+        let visible = all.subtracting(["39"])
+        #expect(!PhotoDeletionValidation.ready(photos, selected: [], seen: all, protectFavorites: true))
+        #expect(!PhotoDeletionValidation.ready(photos, selected: all, seen: visible, protectFavorites: true))
+        #expect(PhotoDeletionValidation.ready(photos, selected: visible, seen: visible, protectFavorites: true))
+        #expect(PhotoDeletionValidation.ready(photos, selected: all, seen: all, protectFavorites: true))
+    }
+
+    @Test
+    func exactBatchAndOffMainCallback() async throws {
+        let stamp = Date(timeIntervalSince1970: 1)
+        let photo = LibraryPhoto(id: "a", index: 0, date: nil, isFavorite: false, modificationDate: stamp)
+        let facts = PhotoDeletionFacts(id: "a", modificationDate: stamp, isFavorite: false, canDelete: true)
+        try PhotoDeletionValidation.validateBatch([photo], facts: [facts], protectFavorites: true)
+        for missing in [[], [facts, facts]] {
+            #expect(throws: PhotoDeletionError.assetChanged) {
+                try PhotoDeletionValidation.validateBatch([photo], facts: missing, protectFavorites: true)
+            }
+        }
+        let callback = SystemPhotoWriter.callback { 42 }
+        let value = await Task.detached { callback() }.value
+        #expect(value == 42)
+    }
+
+    @Test
     func doubleConfirmationSubmitsOnlyOnce() async {
         let reader = DeletionReader()
         let library = PhotoLibrary(reader: reader)
@@ -107,6 +151,8 @@ struct PhotoDeletionTests {
             await deletion.confirm(photo, scope: scope, library: library, protectFavorites: true)
         }
         await writer.waitUntilSubmitted()
+        let competing = PhotoDeletion(writer: writer)
+        await competing.confirm(photo, scope: scope, library: library, protectFavorites: true)
         await deletion.confirm(photo, scope: scope, library: library, protectFavorites: true)
         #expect(writer.ids == ["selected"])
         writer.finish()

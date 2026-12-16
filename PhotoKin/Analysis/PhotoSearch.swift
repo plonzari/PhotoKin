@@ -27,6 +27,7 @@ final class PhotoSearch {
     private(set) var candidateCount = 0
     private(set) var completedCount = 0
     private(set) var cloudCount = 0
+    private(set) var incompatibleCount = 0
     private(set) var unavailableCount = 0
 
     func stop() {
@@ -48,6 +49,7 @@ final class PhotoSearch {
         completedCount = 0
         cloudCount = 0
         unavailableCount = 0
+        incompatibleCount = 0
         guard library.containsCurrentSeed(seed) else {
             phase = .seedUnavailable
             return
@@ -117,6 +119,8 @@ final class PhotoSearch {
                     if let similarity = score(reference, comparison) {
                         let adjusted = SearchModes.adjusted(similarity, mode: request.mode, first: seed, second: photo)
                         page.append(PhotoMatch(photo: photo, score: adjusted))
+                    } else if request.mode == .moment {
+                        incompatibleCount += 1
                     } else {
                         unavailableCount += 1
                     }

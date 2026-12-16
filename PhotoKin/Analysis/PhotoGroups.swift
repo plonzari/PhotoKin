@@ -20,12 +20,18 @@ final class PhotoGroups {
     private(set) var groupingProgress = 0
     private(set) var groups: [PhotoGroup] = []
     private(set) var failed = false
+    private(set) var groupedThreshold: Double?
+    private(set) var cloudCount = 0
+    private(set) var reused = 0
     private var scanID: UUID?
     private var groupingID: UUID?
     @ObservationIgnored private var store: GroupFeatureStore?
     private var indexedCount = 0
 
     func invalidate() {
+        groupedThreshold = nil
+        cloudCount = 0
+        reused = 0
         scanID = nil
         groupingID = nil
         scope = nil
@@ -63,16 +69,18 @@ final class PhotoGroups {
                     guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
                     var feature = await library.cached(photo, mode: mode, scope: scope)
                     guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
+                    if feature != nil { reused += 1 }
                     if feature == nil {
                         let result = await library.image(for: photo, size: 384, fit: true, in: scope)
                         guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
+                        if case .cloudUnavailable = result { cloudCount += 1 }
                         if case let .image(image) = result {
                             feature = try? await extract(image, mode)
                             if let feature { await library.cache(feature, photo: photo, mode: mode, scope: scope) }
                         }
                     }
                     guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
-                    if let feature {
+                    if let feature, !SearchModes.proposalKeys(for: feature).isEmpty {
                         try await session.insert(StoredGroupFeature(photo: photo, feature: feature),
                                                  index: storedCount, keys: SearchModes.proposalKeys(for: feature))
                         guard !Task.isCancelled, scanID == id, library.isCurrent(scope) else { return }
@@ -88,13 +96,16 @@ final class PhotoGroups {
             indexedCount = storedCount
             completed = true
         } catch {
-            if scanID == id { failed = true }
+            if !Task.isCancelled, scanID == id { failed = true }
         }
     }
 
     func regroup(library: PhotoLibrary, mode: SearchMode, scope: PhotoReadScope, threshold: Double) async {
         guard completed, self.scope == scope, let store, library.isCurrent(scope), !Task.isCancelled else { return }
         let id = UUID()
+        guard groupedThreshold != threshold else { return }
+        groupedThreshold = nil
+        failed = false
         groupingID = id
         groups = []
         groupingProgress = 0
@@ -110,9 +121,10 @@ final class PhotoGroups {
                 guard !Task.isCancelled, groupingID == id, library.isCurrent(scope) else { return }
                 let keys = SearchModes.proposalKeys(for: item.feature)
                 let candidates = keys.isEmpty
-                    ? Array(0..<index)
+                    ? [Int]()
                     : try await store.candidates(keys: keys, before: index)
                 guard !Task.isCancelled, groupingID == id, library.isCurrent(scope) else { return }
+                guard candidates.allSatisfy({ assignments.indices.contains($0) }) else { throw GroupFeatureStoreError.invalidRecord }
                 let choices = Set(candidates.map { assignments[$0] }).sorted()
                 var matchingGroup: Int?
                 for group in choices where groupedIndices[group].count < 24 {
@@ -152,9 +164,10 @@ final class PhotoGroups {
                 result.append(PhotoGroup(photos: photos))
             }
             guard !Task.isCancelled, groupingID == id, library.isCurrent(scope) else { return }
+            groupedThreshold = threshold
             groups = result
         } catch {
-            if groupingID == id { failed = true }
+            if !Task.isCancelled, groupingID == id { failed = true }
         }
     }
 

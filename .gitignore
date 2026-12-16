@@ -43,3 +43,9 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 __pycache__/
+
+# Private local development overrides
+*.pfx
+*.local.xcconfig
+PrivateFixtures/
+Diagnostics/

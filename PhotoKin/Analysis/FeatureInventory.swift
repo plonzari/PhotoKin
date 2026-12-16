@@ -36,10 +36,28 @@ actor FeatureInventory {
         "'" + text.replacingOccurrences(of: "'", with: "''") + "'"
     }
 
-    func begin(_ generation: Int, authorized: Bool, clear: Bool = false) throws {
+    func begin(_ generation: Int, authorized: Bool, clear: Bool = false, resetDamaged: Bool = false) throws {
         guard generation > revision else { return }
         revision = generation
         enabled = false
+        do {
+            try prepare(authorized: authorized, clear: clear)
+        } catch {
+            let code = db.map { sqlite3_errcode($0.handle) }
+            db = nil
+            let knownPath = URL.cachesDirectory.appendingPathComponent("PhotoKin.sqlite").path
+            guard clear, resetDamaged, path == knownPath, code == SQLITE_CORRUPT || code == SQLITE_NOTADB else { throw error }
+            for suffix in ["-wal", "-shm", "-journal", ""] {
+                let file = path + suffix
+                if FileManager.default.fileExists(atPath: file) {
+                    try FileManager.default.removeItem(atPath: file)
+                }
+            }
+            try prepare(authorized: authorized, clear: true)
+        }
+    }
+
+    private func prepare(authorized: Bool, clear: Bool) throws {
         if db == nil { db = try GroupDatabase(path: path) }
         guard let db else { return }
         var statement: OpaquePointer?
@@ -104,16 +122,20 @@ actor FeatureInventory {
 
     func read(_ photo: LibraryPhoto, mode: SearchMode, generation: Int) -> SearchFeature? {
         guard let db, let ids = eligible(photo, generation) else { return nil }
-        let sql = "SELECT payload FROM cache WHERE id IN (\(ids)) AND mode=\(literal(mode.rawValue))"
+        let sql = "SELECT payload FROM cache WHERE length(payload) BETWEEN 1 AND 1048576 AND id IN (\(ids)) AND mode=\(literal(mode.rawValue))"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db.handle, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(stmt) }
         guard sqlite3_step(stmt) == SQLITE_ROW, let bytes = sqlite3_column_blob(stmt, 0) else { return nil }
-        return try? JSONDecoder().decode(SearchFeature.self, from: Data(bytes: bytes, count: Int(sqlite3_column_bytes(stmt, 0))))
+        let data = Data(bytes: bytes, count: Int(sqlite3_column_bytes(stmt, 0)))
+        guard let value = try? JSONDecoder().decode(SearchFeature.self, from: data),
+              SearchModes.valid(value, for: mode) else { return nil }
+        return value
     }
 
     func save(_ feature: SearchFeature, photo: LibraryPhoto, mode: SearchMode, generation: Int) throws {
         guard let db, let ids = eligible(photo, generation) else { return }
+        guard SearchModes.valid(feature, for: mode) else { return }
         let sql = "INSERT OR REPLACE INTO cache SELECT id,\(literal(mode.rawValue)),\(literal(version)),?2 FROM (\(ids))"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db.handle, sql, -1, &stmt, nil) == SQLITE_OK else { throw GroupFeatureStoreError.database }

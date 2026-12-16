@@ -39,6 +39,10 @@ struct ReviewTests {
         let b = LibraryPhoto(id: "b", index: 1, date: nil, isFavorite: false)
         let input = [PhotoMatch(photo: b, score: 0.9), PhotoMatch(photo: a, score: 0.8)]
         #expect(review.ordered(input, byQuality: false).map(\.score) == [0.8, 0.9])
+        let more = (0..<4).map { index in
+            PhotoMatch(photo: LibraryPhoto(id: "extra-\(index)", index: index, date: nil, isFavorite: false), score: 1)
+        } + input
+        #expect(review.ordered(more, byQuality: false).map(\.id) == more.map(\.id))
         #expect(review.ordered(input, byQuality: true).map(\.score) == [0.9, 0.8])
     }
 

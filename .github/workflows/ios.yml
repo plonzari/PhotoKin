@@ -18,11 +18,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    outputs:
+      upload_id: ${{ steps.upload.outputs.artifact-id }}
+      upload_digest: ${{ steps.upload.outputs.artifact-digest }}
+      upload_name: PhotoKin-unsigned-${{ github.run_number }}-${{ github.run_attempt }}
+      producer: ${{ github.run_attempt }}
     name: Simulator tests and unsigned device build
     runs-on: xcode-27
     timeout-minutes: 30
@@ -37,6 +42,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Test release checks offline
+        run: python3 -m unittest discover -s Scripts
 
       - name: Inspect toolchain and select simulator
         run: |
@@ -121,17 +129,21 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      UPLOAD_ID: ${{ needs.build.outputs.upload_id }}
+      UPLOAD_DIGEST: ${{ needs.build.outputs.upload_digest }}
+      UPLOAD_NAME: ${{ needs.build.outputs.upload_name }}
+      PRODUCER: ${{ needs.build.outputs.producer }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Preserve tested unsigned bytes as a prerelease
         run: |
           set -euo pipefail
-          gh run download "$GITHUB_RUN_ID" -n "PhotoKin-unsigned-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
-          sha256sum --check PhotoKin-unsigned.ipa.sha256
+          python3 Scripts/verify_artifact.py
           version=$(jq -er .version build.json)
-          hash=$(sha256sum PhotoKin-unsigned.ipa | cut -d' ' -f1)
-          jq -e --arg hash "$hash" '.sha256 == $hash and .commit == env.GITHUB_SHA and .build == env.GITHUB_RUN_NUMBER and .attempt == env.GITHUB_RUN_ATTEMPT' build.json
-          gh release create "experimental-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" \
+          gh release create "experimental-$GITHUB_RUN_NUMBER-$PRODUCER" \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Experimental $version ($GITHUB_RUN_NUMBER) · attempt $GITHUB_RUN_ATTEMPT" \
+            --title "Experimental $version ($GITHUB_RUN_NUMBER) · attempt $PRODUCER" \
             --notes "Commit $GITHUB_SHA. Simulator tests and unsigned device build passed. No device validation. Sign locally. https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID" \
             PhotoKin-unsigned.ipa PhotoKin-unsigned.ipa.sha256 build.json

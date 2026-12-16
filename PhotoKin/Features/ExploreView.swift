@@ -53,6 +53,8 @@ struct ExploreView: View {
                     Button("Filters", systemImage: "line.3.horizontal.decrease.circle") {
                         filterByDate = library.dateRange != nil
                         selectedAlbumID = library.albumID
+                        latitude = ""
+                        longitude = ""
                         useRadius = library.radius != nil
                         if let area = library.radius {
                             latitude = String(area.latitude)
@@ -66,6 +68,12 @@ struct ExploreView: View {
                         showingDateFilter = true
                     }
                 }
+            }
+            .onChange(of: library.scope) {
+                showingDateFilter = false
+                latitude = ""
+                longitude = ""
+                useRadius = false
             }
             .sheet(isPresented: $showingDateFilter) {
                 NavigationStack {

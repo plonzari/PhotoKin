@@ -43,7 +43,7 @@ struct SettingsView: View {
 
                 Section("Analysis cache") {
                     Button("Clear cached analysis") { library.reload(clearCache: true) }
-                    if library.inventoryFailed { Text("Cache unavailable. Analysis can continue without reuse.") }
+                    if library.inventoryFailed { Text("Cache unavailable. A pending clear may be incomplete. Free space, unlock the phone and retry. Clear cached analysis can reset a damaged cache.") }
                     Text("Full access allows reuse of local analysis after interruption. Clearing stops active searches and leaves Photos untouched.")
                 }
             }

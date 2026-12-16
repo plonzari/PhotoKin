@@ -14,6 +14,8 @@ struct GroupsView: View {
     @AppStorage("appearanceSimilarityThreshold") private var appearanceThreshold = 0.7
     @AppStorage("protectFavorites") private var protectFavorites = true
     @State private var selected: [LibraryPhoto] = []
+    @Environment(\.scenePhase) private var phase
+    @State private var paused = false
     @State private var finder = PhotoGroups()
     @State private var request: PhotoSearchRequest?
 
@@ -37,7 +39,7 @@ struct GroupsView: View {
                     Section {
                         if let switchMode {
                             Picker("Group type", selection: Binding(get: { mode }, set: switchMode)) {
-                                Text("Duplicates").tag(SearchMode.visual)
+                                Text("Possible duplicates").tag(SearchMode.visual)
                                 Text("Same moment").tag(SearchMode.moment)
                             }
                             .pickerStyle(.segmented)
@@ -52,14 +54,25 @@ struct GroupsView: View {
                         Text("Minimum score \(threshold.wrappedValue.formatted(.percent))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if library.dateRange != nil { Text("Date filter active") }
+                        if library.albumID != nil { Text("Album filter active") }
+                        if library.radius != nil { Text("Location filter active") }
+                        if library.count == 0 && !library.filtering { Text("No accessible photos in the current filters.") }
+                        if library.access == .limited { Text("Selected Photos only. Paused scans restart without disk reuse.") }
+                        if library.allowsDownloads { Text("Scanning may download many iCloud photos.") }
                         if library.filtering {
                             ProgressView("Filtering locations")
                         } else if finder.isRunning {
                             ProgressView("Analyzed \(finder.progress) of \(finder.total)",
                                          value: Double(finder.progress), total: Double(max(1, finder.total)))
                             Button("Pause scan") { request = nil }
+                        } else if finder.isGrouping {
+                            Button("Pause comparisons") { paused = true }
+                        } else if paused && finder.completed {
+                            Button("Resume comparisons") { paused = false }
                         } else {
                             Button(!finder.completed && finder.progress > 0 ? "Resume scan" : "Find groups") {
+                                paused = false
                                 finder.invalidate()
                                 request = PhotoSearchRequest(scope: library.scope, mode: mode)
                             }
@@ -72,18 +85,20 @@ struct GroupsView: View {
                     }
 
                     if finder.scope == library.scope {
-                        if finder.unavailable > 0 {
-                            Text("\(finder.unavailable) photos could not be analyzed.")
+                        if finder.cloudCount > 0 { Text("\(finder.cloudCount) require iCloud downloads.") }
+                        if finder.reused > 0 { Text("Reused \(finder.reused) cached results.") }
+                        if finder.unavailable > finder.cloudCount {
+                            Text("\(finder.unavailable - finder.cloudCount) photos could not be analyzed.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
                         if !selected.isEmpty {
                             NavigationLink("Review removal (\(selected.count))") {
-                                PhotoRemovalReview(library: library, photos: selected)
+                                PhotoRemovalReview(library: library, scope: library.scope, photos: selected)
                             }
                             Button("Clear selection") { selected = [] }
                         }
-                        let groups = finder.groups
+                        let groups = finder.groupedThreshold == threshold.wrappedValue ? finder.groups : []
                         ForEach(groups) { group in
                             Section {
                                 ForEach(group.photos) { photo in
@@ -125,7 +140,7 @@ struct GroupsView: View {
                         } else if finder.isGrouping {
                             ProgressView("Comparing photos", value: Double(finder.groupingProgress),
                                          total: Double(max(1, finder.total - finder.unavailable)))
-                        } else if !finder.isRunning && finder.completed && groups.isEmpty {
+                        } else if !finder.isRunning && finder.groupedThreshold == threshold.wrappedValue && groups.isEmpty {
                             Text("No groups at this threshold. Try a broader setting.")
                                 .foregroundStyle(.secondary)
                         } else if !finder.isRunning && !finder.completed && finder.progress > 0 {
@@ -135,31 +150,48 @@ struct GroupsView: View {
                     }
                 } else {
                     Section {
-                        Text("Allow Photos access to find groups.")
+                        if library.access == .restricted {
+                            Text("Photos access is restricted.")
+                        } else if library.access == .denied {
+                            Text("Allow Photos access in Settings to find groups.")
+                        } else {
+                            Text("Allow Photos access to find groups.")
+                        }
                         if let browse {
                             Button("Browse Photos", action: browse)
-                        } else {
+                        } else if library.access == .notDetermined {
                             Button("Allow Photos Access") { Task { await library.requestAccess() } }
                         }
                     }
                 }
             }
             .navigationTitle(title)
+            .onChange(of: library.submitting) { selected = [] }
+            .onChange(of: selected) { library.reviewGeneration += 1 }
             .onChange(of: threshold.wrappedValue) { selected = [] }
             .onChange(of: protectFavorites) { selected = [] }
             .onChange(of: request) { selected = [] }
             .onChange(of: library.scope) { _, _ in
                 request = nil
+                paused = false
                 selected = []
                 finder.invalidate()
             }
             .onChange(of: mode) { _, _ in
                 request = nil
+                paused = false
                 selected = []
                 finder.invalidate()
             }
-            .task(id: finder.completed ? threshold.wrappedValue : nil) {
-                guard finder.completed, let request else { return }
+            .onChange(of: phase) {
+                if phase == .background {
+                    if finder.isRunning { request = nil }
+                    if finder.isGrouping { paused = true }
+                    selected = []
+                }
+            }
+            .task(id: finder.completed && !paused ? threshold.wrappedValue : nil) {
+                guard !paused, finder.completed, let request else { return }
                 await finder.regroup(library: library, mode: request.mode,
                                      scope: request.scope, threshold: threshold.wrappedValue)
             }

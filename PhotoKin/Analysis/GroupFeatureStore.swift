@@ -68,6 +68,7 @@ actor GroupFeatureStore {
         }
         defer { sqlite3_finalize(bucket) }
         for key in Set(keys) {
+            try Task.checkCancellation()
             sqlite3_reset(bucket)
             sqlite3_clear_bindings(bucket)
             let result = bindKey(key, to: bucket)
@@ -88,7 +89,7 @@ actor GroupFeatureStore {
         guard sqlite3_step(statement) == SQLITE_ROW,
               let bytes = sqlite3_column_blob(statement, 0) else { throw GroupFeatureStoreError.invalidRecord }
         let length = Int(sqlite3_column_bytes(statement, 0))
-        guard length > 0 else { throw GroupFeatureStoreError.invalidRecord }
+        guard length > 0, length <= 1_048_576 else { throw GroupFeatureStoreError.invalidRecord }
         return try decoder.decode(StoredGroupFeature.self, from: Data(bytes: bytes, count: length))
     }
 
@@ -100,6 +101,7 @@ actor GroupFeatureStore {
         defer { sqlite3_finalize(statement) }
         var candidates = Set<Int>()
         for key in Set(keys) {
+            try Task.checkCancellation()
             sqlite3_reset(statement)
             sqlite3_clear_bindings(statement)
             let result = bindKey(key, to: statement)

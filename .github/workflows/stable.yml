@@ -26,12 +26,15 @@ on:
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 concurrency: prepare-stable
 
 jobs:
   draft:
+    permissions:
+      actions: read
+      contents: write
     if: github.ref == 'refs/heads/main' && inputs.iphone_confirmed
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -43,6 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          IPHONE_CONFIRMED: ${{ inputs.iphone_confirmed }}
           ARTIFACT_ID: ${{ inputs.artifact_id }}
           TESTED_SHA256: ${{ inputs.tested_sha256 }}
           RELEASE_CHANGES: ${{ inputs.changes }}

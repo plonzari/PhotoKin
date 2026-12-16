@@ -1,16 +1,19 @@
 [CmdletBinding()]
 param(
     [switch]$Experimental,
+    [ValidatePattern('^experimental-[0-9]+-[0-9]+$')]
+    [string]$Tag,
     [string]$Destination = (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads')
 )
 
 $ErrorActionPreference = 'Stop'
 $base = 'https://github.com/plonzari/PhotoKin/releases/latest/download'
 $name = 'PhotoKin.ipa'
+if ($Tag) { $Experimental = $true }
 if ($Experimental) {
     $releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/plonzari/PhotoKin/releases?per_page=100'
     $candidate = $releases | Where-Object {
-        $_.prerelease -and !$_.draft -and $_.tag_name -match '^experimental-[0-9]+-[0-9]+$' -and
+        (!$Tag -or $_.tag_name -ceq $Tag) -and $_.prerelease -and !$_.draft -and $_.tag_name -match '^experimental-[0-9]+-[0-9]+$' -and
         $_.assets.name -contains 'PhotoKin-unsigned.ipa' -and $_.assets.name -contains 'PhotoKin-unsigned.ipa.sha256'
     } | Sort-Object -Descending -Property { [long]($_.tag_name.Split('-')[1]) }, { [long]($_.tag_name.Split('-')[2]) } | Select-Object -First 1
     if (!$candidate) { throw 'No archived experimental build found.' }
@@ -33,7 +36,8 @@ try {
     if ($checksum -is [byte[]]) {
         $checksum = [Text.Encoding]::ASCII.GetString($checksum)
     }
-    if ($checksum.Trim() -notmatch '^([0-9a-f]{64})\s+PhotoKin(?:-unsigned)?\.ipa$') {
+    $pattern = '^([0-9a-fA-F]{64})\s+' + [regex]::Escape($name) + '$'
+    if ($checksum.Trim() -cnotmatch $pattern) {
         throw 'Unexpected checksum file.'
     }
     $expected = $Matches[1]

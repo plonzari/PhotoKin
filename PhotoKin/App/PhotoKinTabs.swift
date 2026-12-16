@@ -10,6 +10,11 @@ struct PhotoKinTabs: View {
     @State private var library = PhotoLibrary.forApp()
     @Environment(\.scenePhase) private var scenePhase
 
+    @AppStorage("protectFavorites") private var protectFavorites = true
+    @AppStorage("visualSimilarityThreshold") private var visualSimilarityThreshold = 0.45
+    @AppStorage("momentSimilarityThreshold") private var momentSimilarityThreshold = 0.45
+    @AppStorage("subjectSimilarityThreshold") private var subjectSimilarityThreshold = 0.45
+    @AppStorage("appearanceSimilarityThreshold") private var appearanceSimilarityThreshold = 0.7
     var body: some View {
         TabView(selection: $page) {
             Tab("Clean", systemImage: "square.on.square", value: Page.clean) {
@@ -33,8 +38,20 @@ struct PhotoKinTabs: View {
                 SettingsView(library: library)
             }
         }
+        .safeAreaInset(edge: .top) {
+            if !library.filterNotice.isEmpty { Text(library.filterNotice).font(.footnote) }
+            if !library.removalStatus.isEmpty {
+                Button(library.removalStatus) { library.removalStatus = "" }.disabled(library.submitting)
+            }
+        }
+        .onChange(of: protectFavorites) { library.reviewGeneration += 1 }
+        .onChange(of: visualSimilarityThreshold) { library.reviewGeneration += 1 }
+        .onChange(of: momentSimilarityThreshold) { library.reviewGeneration += 1 }
+        .onChange(of: subjectSimilarityThreshold) { library.reviewGeneration += 1 }
+        .onChange(of: appearanceSimilarityThreshold) { library.reviewGeneration += 1 }
         .task { library.reload() }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { library.reviewGeneration += 1 }
             if phase == .active { library.revalidateOnForeground() }
         }
     }

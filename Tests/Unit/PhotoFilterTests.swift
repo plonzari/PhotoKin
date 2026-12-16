@@ -14,12 +14,32 @@ struct PhotoFilterTests {
         let day = try #require(PhotoDateRange(from: reader.day, through: reader.day))
         library.setFilters(dateRange: day, albumID: "album",
                            radius: PhotoRadius(latitude: 0, longitude: 0, kilometers: 1))
-        for _ in 0..<100 where library.filtering { await Task.yield() }
+        await library.waitForFiltering()
         #expect(!library.filtering)
         #expect(library.photos.map(\.id) == ["b"])
         let seed = try #require(library.photos.first)
         #expect(library.containsCurrentSeed(seed))
         #expect(library.searchPage(start: 0, excluding: seed.id).isEmpty)
+    }
+
+    @Test
+    func onlyManualCentersSurviveUncertainAccess() async throws {
+        let reader = FilterReader()
+        reader.authorization = .limited
+        let library = PhotoLibrary(reader: reader)
+        library.reload()
+        let center = PhotoRadius(latitude: 0, longitude: 0, kilometers: 1)
+        let source = try #require(library.photos.first)
+        library.setFilters(dateRange: nil, albumID: nil, radius: center, source: source)
+        await library.waitForFiltering()
+        #expect(library.radius == center)
+        library.revalidateOnForeground()
+        #expect(library.radius == nil)
+        library.setFilters(dateRange: nil, albumID: nil, radius: center)
+        reader.authorization = .denied
+        library.reload()
+        #expect(library.radius == center)
+        #expect(library.photos.isEmpty)
     }
 
     @Test

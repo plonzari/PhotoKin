@@ -75,6 +75,10 @@ final class MatchReview {
                   let pixels = image.cgImage, !Task.isCancelled, library.isCurrent(request.scope) else { continue }
             if let reference {
                 await compare(id: match.id, first: reference, second: image, mode: request.mode)
+                guard library.isCurrent(request.scope), !Task.isCancelled else {
+                    answers.removeValue(forKey: match.id)
+                    return
+                }
             } else {
                 let orientation = VisualSimilarity.orientation(of: image)
                 guard let aesthetics = try? await CalculateImageAestheticsScoresRequest().perform(
@@ -96,7 +100,7 @@ final class MatchReview {
     func ordered(_ ranked: [PhotoMatch], byQuality: Bool) -> [PhotoMatch] {
         let quality = self.quality
         let answers = self.answers
-        return ranked.enumerated().sorted { a, b in
+        let sorted = (byQuality ? ranked : Array(ranked.prefix(3))).enumerated().sorted { a, b in
             func value(_ id: String) -> Double {
                 if byQuality { return quality[id] ?? -1 }
                 return answers[id].map { $0 ? 1 : -1 } ?? 0
@@ -105,5 +109,6 @@ final class MatchReview {
             let right = value(b.element.id)
             return left == right ? a.offset < b.offset : left > right
         }.map(\.element)
+        return byQuality ? sorted : sorted + Array(ranked.dropFirst(3))
     }
 }

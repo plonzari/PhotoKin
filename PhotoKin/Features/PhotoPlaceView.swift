@@ -70,6 +70,7 @@ final class PlaceLookup {
 
 struct PhotoPlaceView: View {
     let library: PhotoLibrary
+    let source: LibraryPhoto
     let scope: PhotoReadScope
     let latitude: Double
     let longitude: Double
@@ -90,12 +91,12 @@ struct PhotoPlaceView: View {
                     Stepper("Radius \(Int(kilometers)) km", value: $kilometers, in: 1...100)
                     Button("Filter library around this photo") {
                         guard library.isCurrent(scope) else { return }
-                        library.setFilters(dateRange: library.dateRange, albumID: library.albumID, radius: area)
+                        library.setFilters(dateRange: library.dateRange, albumID: library.albumID, radius: area, source: source)
                     }
                     Text("Uses embedded GPS offline and keeps existing album and date filters.")
                 }
                 Section("Optional Apple Maps lookup") {
-                    Text("Looking up this place sends the photo’s coordinates and language preference to Apple Maps over the internet. The image is not sent. The result is kept in memory while this screen is open.")
+                    Text("Looking up this place sends the photo’s coordinates and language preference to Apple Maps over the internet. Loading the map also uses the network. The image is not sent. The result is kept in memory while this screen is open.")
                     Toggle("Allow lookup for this photo", isOn: $consent)
                     if consent {
                         Button("Look up place") {

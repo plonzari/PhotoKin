@@ -29,9 +29,21 @@ final class PhotoKinUITests: XCTestCase {
                 XCTAssertNotEqual(slider.value as? String, initialValue)
                 let match = app.descendants(matching: .any)["similar-photo-result-Mountain illustration copy"].firstMatch
                 if !match.waitForExistence(timeout: 20) {
-                    XCTFail("No match in the synthetic library. Visible text: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
+                    XCTFail("Synthetic match missing")
                 }
-                app.navigationBars.buttons["Explore"].tap()
+                match.tap()
+                XCTAssertTrue(app.navigationBars["Photo"].waitForExistence(timeout: 5))
+                let removal = app.buttons["review-match"].firstMatch
+                if !removal.exists { app.buttons["More"].firstMatch.tap() }
+                XCTAssertTrue(removal.waitForExistence(timeout: 5))
+                removal.tap()
+                let toggle = app.switches["Select for removal"].firstMatch
+                XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+                XCTAssertEqual(toggle.value as? String, "0")
+                let delete = app.buttons["Delete selected (0)"].firstMatch
+                if !delete.exists { app.swipeUp() }
+                XCTAssertTrue(delete.waitForExistence(timeout: 5))
+                XCTAssertFalse(delete.isEnabled)
             }
         }
 

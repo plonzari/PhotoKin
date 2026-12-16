@@ -29,8 +29,8 @@ if __name__ == "__main__":
     directory = Path(sys.argv[1])
     ipa = directory / "PhotoKin-unsigned.ipa"
     version, build = read_identity(ipa)
-    if build != os.environ["GITHUB_RUN_NUMBER"]:
-        sys.exit("IPA build number differs from the CI run number")
+    if version != "1.0.0" or int(build) <= 22 or build != os.environ["GITHUB_RUN_NUMBER"]:
+        sys.exit("Unexpected release version or build number")
     metadata = {
         "version": version,
         "build": build,

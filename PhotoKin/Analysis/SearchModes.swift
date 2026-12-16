@@ -20,6 +20,28 @@ enum SearchFeature: Codable, Sendable {
 }
 
 enum SearchModes {
+    static func valid(_ feature: SearchFeature, for mode: SearchMode) -> Bool {
+        func validLabels(_ labels: [String: Double]) -> Bool {
+            !labels.isEmpty && labels.count <= 4096 &&
+                labels.allSatisfy { !$0.key.isEmpty && (0.05...1).contains($0.value) }
+        }
+        switch (mode, feature) {
+        case let (.visual, .visual(print, signature)):
+            return signature.tiles.count == 19 && signature.tiles.allSatisfy { $0.count == 64 } &&
+                signature.color.count == 3 && signature.color.allSatisfy { (0...255).contains($0) } &&
+                !projectionKeys(for: print, prefix: "visual").isEmpty
+        case let (.subject, .subject(labels)):
+            return validLabels(labels)
+        case let (.moment, .moment(print, labels, pose)):
+            if let pose, pose.count != 12 || !pose.allSatisfy({ abs($0) <= 64 }) { return false }
+            return validLabels(labels) && !projectionKeys(for: print, prefix: "moment").isEmpty
+        case let (.appearance, .appearance(values)):
+            return values.count == 40 && values.allSatisfy { (0...1.000001).contains($0) }
+        default:
+            return false
+        }
+    }
+
     static func proposalKeys(for feature: SearchFeature) -> [String] {
         switch feature {
         case let .visual(print, signature):
@@ -32,7 +54,7 @@ enum SearchModes {
             guard values.count >= 12, values.allSatisfy(\.isFinite) else { return [] }
             let color = (0..<3).map { channel in
                 let mean = stride(from: channel, to: 12, by: 3).reduce(0.0) { $0 + values[$1] } / 4
-                return min(7, max(0, Int(mean * 8)))
+                return min(7, max(0, Int(min(1, max(0, mean)) * 8)))
             }
             return projectionKeys(values, prefix: "appearance") +
                 ["color:\(color[0]):\(color[1]):\(color[2])"]
@@ -40,7 +62,7 @@ enum SearchModes {
     }
 
     private static func labelKeys(_ labels: [String: Double], prefix: String) -> [String] {
-        labels.filter { $0.value.isFinite && $0.value >= 0.1 }
+        labels.filter { $0.value.isFinite && $0.value >= 0.05 }
             .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
             .prefix(8)
             .map { "\(prefix):label:\($0.key)" }
@@ -48,6 +70,7 @@ enum SearchModes {
 
     private static func projectionKeys(for print: FeaturePrintObservation, prefix: String) -> [String] {
         let count = print.elementCount
+        guard (12...65536).contains(count) else { return [] }
         let bytes = print.data
         let values: [Double]
         switch print.elementType {
@@ -64,6 +87,7 @@ enum SearchModes {
         @unknown default:
             return []
         }
+        guard values.allSatisfy({ abs($0) < 1e10 }) else { return [] }
         return projectionKeys(values, prefix: prefix)
     }
 
@@ -118,11 +142,13 @@ enum SearchModes {
             let dot = a.reduce(0.0) { $0 + $1.value * (b[$1.key] ?? 0) }
             let firstNorm = sqrt(a.values.reduce(0.0) { $0 + $1 * $1 })
             let secondNorm = sqrt(b.values.reduce(0.0) { $0 + $1 * $1 })
-            guard firstNorm > 0, secondNorm > 0 else { return nil }
+            guard firstNorm.isFinite, secondNorm.isFinite, dot.isFinite, firstNorm > 0, secondNorm > 0 else { return nil }
+            if a == b { return 1 }
             return min(1, max(0, dot / (firstNorm * secondNorm)))
         case let (.appearance(a), .appearance(b)):
             guard !a.isEmpty, a.count == b.count else { return nil }
             let difference = zip(a, b).reduce(0.0) { $0 + abs($1.0 - $1.1) }
+            guard difference.isFinite else { return nil }
             return min(1, max(0, 1 - difference / Double(a.count)))
         default:
             return nil

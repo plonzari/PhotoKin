@@ -9,12 +9,14 @@ struct PhotoSearchView: View {
     @AppStorage("momentSimilarityThreshold") private var momentThreshold = 0.45
     @AppStorage("subjectSimilarityThreshold") private var subjectThreshold = 0.45
     @AppStorage("appearanceSimilarityThreshold") private var appearanceThreshold = 0.7
+    @Environment(\.scenePhase) private var phase
     @State private var mode: SearchMode
     @State private var request: PhotoSearchRequest?
     @State private var search = PhotoSearch()
     @State private var review = MatchReview()
     @State private var byQuality = false
-    @State private var assessment: Bool?
+    @State private var useAdvice = false
+    @State private var assessment: Task<Void, Never>?
     @State private var initialRevision: Int
 
     init(library: PhotoLibrary, seed: LibraryPhoto, initialMode: SearchMode = .visual) {
@@ -48,7 +50,9 @@ struct PhotoSearchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: activeRequest) {
             guard let activeRequest, search.request != activeRequest else { return }
+            assessment?.cancel()
             assessment = nil
+            useAdvice = false
             review = MatchReview()
             byQuality = false
             await search.run(activeRequest, seed: seed, library: library) { image in
@@ -57,6 +61,14 @@ struct PhotoSearchView: View {
                 SearchModes.similarity(reference, comparison)
             }
         }
+        .onDisappear { assessment?.cancel() }
+        .onChange(of: phase) {
+            if phase == .background {
+                assessment?.cancel()
+                if search.phase == .searching { request = nil }
+            }
+        }
+        .onChange(of: library.scope) { assessment?.cancel() }
         .onChange(of: mode) { _, selectedMode in
             request = PhotoSearchRequest(scope: library.scope, mode: selectedMode)
         }
@@ -91,7 +103,7 @@ struct PhotoSearchView: View {
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("Compares all accessible photos in the current filters and shows up to \(PhotoSearch.resultLimit) highest scores. Scores indicate relative similarity.")
+                Text("Compares all accessible photos in the current filters and shows up to \(PhotoSearch.resultLimit) highest scores. Scores indicate relative similarity. Subject compares labels. Moment can include one person’s pose. Appearance compares palette and layout.")
             }
 
             Section("Matches") {
@@ -99,6 +111,9 @@ struct PhotoSearchView: View {
                     (request == nil || search.request == request) {
                     let ranked = VisualSimilarity.ranked(search.matches, threshold: currentThreshold.wrappedValue)
                     searchStatus(scope: scope, hasMatches: !ranked.isEmpty)
+                    if search.incompatibleCount > 0 {
+                        Text("\(search.incompatibleCount) pairs lacked compatible Moment evidence.")
+                    }
                     if search.cloudCount > 0 {
                         Text("\(search.cloudCount) photos require iCloud downloads.")
                             .font(.footnote)
@@ -112,7 +127,7 @@ struct PhotoSearchView: View {
                     if search.phase == .finished, !ranked.isEmpty, let request {
                         reviewControls(ranked, request: request)
                     }
-                    ForEach(review.ordered(ranked, byQuality: byQuality)) { match in
+                    ForEach(byQuality || useAdvice ? review.ordered(ranked, byQuality: byQuality) : ranked) { match in
                         NavigationLink {
                             PhotoPreview(library: library, photo: match.photo, comparison: seed)
                         } label: {
@@ -168,9 +183,9 @@ struct PhotoSearchView: View {
         VStack(alignment: .leading, spacing: 10) {
             if review.busy {
                 ProgressView("Reviewing on this iPhone")
-                Button("Cancel review") { assessment = nil }
+                Button("Cancel review") { assessment?.cancel(); assessment = nil }
             } else {
-                Button("Estimate quality for top 12") { assessment = false }
+                Button("Estimate quality for top 12") { assess(ranked, request: request, semantic: false) }
                 if !review.quality.isEmpty {
                     Toggle("Order by estimated quality", isOn: $byQuality)
                 }
@@ -178,7 +193,7 @@ struct PhotoSearchView: View {
                     if review.model.available {
                         Button("Compare top 3 with Apple Intelligence on this iPhone") {
                             byQuality = false
-                            assessment = true
+                            assess(ranked, request: request, semantic: true)
                         }
                         .disabled(review.attempted.count >= 3)
                     } else {
@@ -186,16 +201,24 @@ struct PhotoSearchView: View {
                     }
                 }
             }
+            Text(byQuality ? "Order by quality" : useAdvice ? "On-device advice for top three" : "Order by similarity")
+            if !review.answers.isEmpty {
+                Toggle("Apply on-device ordering", isOn: $useAdvice).disabled(byQuality)
+            }
             if !review.message.isEmpty { Text(review.message).font(.caption) }
         }
         .buttonStyle(.borderless)
-        .task(id: assessment) {
-            guard let semantic = assessment else { return }
-            await review.assess(ranked, request: request, seed: seed, library: library, semantic: semantic)
-            if !Task.isCancelled {
-                byQuality = !semantic
-                assessment = nil
-            }
+    }
+
+    private func assess(_ ranked: [PhotoMatch], request: PhotoSearchRequest, semantic: Bool) {
+        let owner = review
+        assessment?.cancel()
+        assessment = Task {
+            await owner.assess(ranked, request: request, seed: seed, library: library, semantic: semantic)
+            guard !Task.isCancelled, self.request == request, library.isCurrent(request.scope) else { return }
+            byQuality = !semantic && !owner.quality.isEmpty
+            useAdvice = semantic && !owner.answers.isEmpty
+            assessment = nil
         }
     }
 
@@ -236,6 +259,7 @@ struct PhotoPreview: View {
     let photo: LibraryPhoto
     let comparison: LibraryPhoto?
     @State private var requestedScope: PhotoReadScope
+    @State private var originGeneration: Int
     @State private var initialRevision: Int
     @State private var loaded: (scope: PhotoReadScope, result: PhotoImageResult)?
     @State private var zoom: CGFloat = 1
@@ -247,6 +271,7 @@ struct PhotoPreview: View {
         self.library = library
         self.photo = photo
         self.comparison = comparison
+        _originGeneration = State(initialValue: library.reviewGeneration)
         _requestedScope = State(initialValue: library.scope)
         _initialRevision = State(initialValue: library.revision)
     }
@@ -255,10 +280,8 @@ struct PhotoPreview: View {
         let scope = library.scope
         let activeScope = requestedScope == scope && initialRevision == scope.revision ? scope : nil
         Group {
-            if scope.revision != initialRevision {
+            if requestedScope != scope || scope.revision != initialRevision {
                 ContentUnavailableView("Photos changed", systemImage: "photo")
-            } else if activeScope == nil {
-                Button("Load preview") { requestedScope = scope }
             } else if let loaded, loaded.scope == scope {
                 preview(loaded.result)
             } else {
@@ -271,16 +294,17 @@ struct PhotoPreview: View {
         .toolbar {
             if activeScope != nil, let latitude = photo.latitude, let longitude = photo.longitude {
                 NavigationLink {
-                    PhotoPlaceView(library: library, scope: scope, latitude: latitude, longitude: longitude)
+                    PhotoPlaceView(library: library, source: photo, scope: scope, latitude: latitude, longitude: longitude)
                 } label: { Label("Photo location", systemImage: "mappin.circle") }
             }
-            if activeScope != nil, let comparison {
+            if activeScope != nil, originGeneration == library.reviewGeneration, let comparison {
                 NavigationLink("Compare") {
-                    PhotoComparison(library: library, first: comparison, second: photo)
+                    PhotoComparison(library: library, original: requestedScope, generation: originGeneration, first: comparison, second: photo)
                 }
                 NavigationLink("Review removal") {
-                    PhotoRemovalReview(library: library, photo: photo)
+                    PhotoRemovalReview(library: library, scope: scope, photos: [photo], single: true)
                 }
+                .accessibilityIdentifier("review-match")
             }
         }
         .task(id: activeScope) {
@@ -298,12 +322,16 @@ struct PhotoPreview: View {
         case let .image(image):
             GeometryReader { geometry in
                 let scale = min(5, max(1, zoom * zoomGesture))
+                let fit = min(geometry.size.width / max(1, image.size.width), geometry.size.height / max(1, image.size.height))
+                let limitX = max(0, (image.size.width * fit * scale - geometry.size.width) / 2)
+                let limitY = max(0, (image.size.height * fit * scale - geometry.size.height) / 2)
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .scaleEffect(scale)
-                    .offset(x: offset.width + dragGesture.width, y: offset.height + dragGesture.height)
+                    .offset(x: min(limitX, max(-limitX, offset.width + dragGesture.width)),
+                            y: min(limitY, max(-limitY, offset.height + dragGesture.height)))
                     .gesture(
                         MagnifyGesture()
                             .updating($zoomGesture) { value, state, _ in state = value.magnification }
@@ -351,74 +379,113 @@ struct PhotoPreview: View {
     }
 }
 
+private struct ReviewImage: View {
+    let library: PhotoLibrary
+    let scope: PhotoReadScope
+    let photo: LibraryPhoto
+    let ready: () -> Void
+    @State private var image: UIImage?
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .onAppear(perform: ready)
+            } else if failed {
+                Button("Image unavailable · Retry") { attempt += 1 }
+            } else {
+                ProgressView()
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 320)
+        .task(id: attempt) {
+            failed = false
+            let result = await library.image(for: photo, size: 800, fit: true, in: scope)
+            guard !Task.isCancelled, library.isCurrent(scope) else { return }
+            if case let .image(pixels) = result { image = pixels }
+            else { failed = true }
+        }
+        .onDisappear { image = nil }
+    }
+}
+
 struct PhotoRemovalReview: View {
     let library: PhotoLibrary
-    @State private var photos: [LibraryPhoto]
+    let scope: PhotoReadScope
+    let photos: [LibraryPhoto]
     @AppStorage("protectFavorites") private var protectFavorites = true
-    @State private var deletion = PhotoDeletion()
+    @State private var generation: Int
+    @State private var frozenScope: PhotoReadScope
+    @State private var original: [LibraryPhoto]
+    @State private var selected: Set<String>
+    @State private var seen: Set<String> = []
     @State private var confirming = false
-    @State private var reviewedScope: PhotoReadScope
+    @State private var deletion = PhotoDeletion()
 
-    init(library: PhotoLibrary, photo: LibraryPhoto) {
-        self.init(library: library, photos: [photo])
+    init(library: PhotoLibrary, scope: PhotoReadScope, photos: [LibraryPhoto], single: Bool = false) {
+        self.library = library
+        self.scope = scope
+        self.photos = photos
+        _original = State(initialValue: photos)
+        _frozenScope = State(initialValue: scope)
+        _generation = State(initialValue: library.reviewGeneration)
+        _selected = State(initialValue: single ? [] : Set(photos.map(\.id)))
     }
 
-    init(library: PhotoLibrary, photos: [LibraryPhoto]) {
-        self.library = library
-        _photos = State(initialValue: photos)
-        _reviewedScope = State(initialValue: library.scope)
+    private var valid: Bool {
+        frozenScope == scope && scope == library.scope && generation == library.reviewGeneration &&
+            photos == original && !library.submitting && deletion.state == .ready
+    }
+
+    private var batch: [LibraryPhoto] { original.filter { selected.contains($0.id) } }
+
+    private var canSubmit: Bool {
+        valid && PhotoDeletionValidation.ready(original, selected: selected, seen: seen, protectFavorites: protectFavorites)
     }
 
     var body: some View {
         List {
-            if library.scope == reviewedScope && deletion.state != .deleted {
-                Section("Selected for removal (\(photos.count))") {
-                    ForEach(photos) { photo in
-                        HStack {
-                            PhotoThumbnail(library: library, photo: photo)
-                                .frame(width: 100, height: 100)
-                            VStack(alignment: .leading) {
-                                PlaceCaption(library: library, photo: photo)
-                                if let date = photo.date {
-                                    Text(date, format: .dateTime.year().month().day().hour().minute())
-                                }
-                                if photo.isFavorite {
-                                    Label("Favorite", systemImage: "heart.fill")
-                                }
+            if valid {
+                ForEach(Array(original.enumerated()), id: \.element.id) { index, photo in
+                    Section("Item \(index + 1) of \(original.count)") {
+                        ReviewImage(library: library, scope: scope, photo: photo) { seen.insert(photo.id) }
+                        NavigationLink("Inspect photo") { PhotoPreview(library: library, photo: photo) }
+                        Text(photo.isFavorite ? "Favorite" : "Not a favorite")
+                        if photo.live { Text("Includes Live Photo motion and audio.") }
+                        if photo.burst { Text("Burst item. Check the burst in Photos.") }
+                        Toggle("Select for removal", isOn: Binding(
+                            get: { selected.contains(photo.id) },
+                            set: { include in
+                                confirming = false
+                                if include { selected.insert(photo.id) }
+                                else { selected.remove(photo.id) }
                             }
-                        }
+                        ))
+                        .disabled(photo.modificationDate == nil || (protectFavorites && photo.isFavorite))
                     }
-                    Text("Deleting these items can remove them from iCloud Photos and your other devices. Live Photos and burst items may contain more than one component.")
-                        .font(.footnote)
-                    if protectFavorites && photos.contains(where: \.isFavorite) {
-                        Text("Favorites are protected in Settings.")
-                            .foregroundStyle(.secondary)
-                    }
-                    if photos.contains(where: { $0.modificationDate == nil }) {
-                        Text("One or more items cannot be verified for removal.")
-                            .foregroundStyle(.secondary)
-                    }
-                    Button("Delete selected (\(photos.count))", role: .destructive) { confirming = true }
-                        .disabled(photos.isEmpty || deletion.state != .ready || (protectFavorites && photos.contains(where: \.isFavorite)) || photos.contains(where: { $0.modificationDate == nil }))
                 }
-            }
-            switch deletion.state {
-            case .submitting: ProgressView("Requesting deletion")
-            case .deleted: Text("Selection deleted.")
-            case .failed: Text("Selection was not deleted. Return to the library and review it again.")
-            case .ready:
-                if library.scope != reviewedScope {
-                    Text("Photos access or the library changed. Return and review the photo again.")
-                }
+                Text("Inspect each selected image. Removal can affect iCloud, other devices and Shared Library participants.")
+                Button("Delete selected (\(selected.count))", role: .destructive) { confirming = true }
+                    .disabled(!canSubmit)
+            } else {
+                Text("Review closed. Check the library and start a fresh review.")
             }
         }
         .navigationTitle("Review removal")
-        .confirmationDialog("Delete \(photos.count) selected items?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Delete selected (\(photos.count))", role: .destructive) {
+        .onChange(of: canSubmit) { if !canSubmit { confirming = false } }
+        .confirmationDialog("Delete \(selected.count) selected items?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Delete selected (\(selected.count))", role: .destructive) {
+                let approved = batch
                 Task {
-                    await deletion.confirm(photos, scope: reviewedScope, library: library, protectFavorites: protectFavorites)
+                    guard canSubmit, batch == approved else { return }
+                    await deletion.confirm(approved, scope: scope, library: library, protectFavorites: protectFavorites)
                 }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("This may also delete these items from iCloud and your other devices.")
         }
@@ -427,28 +494,36 @@ struct PhotoRemovalReview: View {
 
 private struct PhotoComparison: View {
     let library: PhotoLibrary
+    let original: PhotoReadScope
+    let generation: Int
     let first: LibraryPhoto
     let second: LibraryPhoto
 
     var body: some View {
+        if original != library.scope || generation != library.reviewGeneration {
+            Text("Photos changed. Return to the library.")
+        } else {
         HStack(spacing: 8) {
             VStack {
-                Text("Selected").font(.caption)
+                Text("Seed").font(.caption)
                 PhotoPreview(library: library, photo: first)
+                    .accessibilityLabel("Seed photo")
                 NavigationLink("Review removal") {
-                    PhotoRemovalReview(library: library, photo: first)
+                    PhotoRemovalReview(library: library, scope: original, photos: [first], single: true)
                 }
             }
             VStack {
                 Text("Match").font(.caption)
                 PhotoPreview(library: library, photo: second)
+                    .accessibilityLabel("Match photo")
                 NavigationLink("Review removal") {
-                    PhotoRemovalReview(library: library, photo: second)
+                    PhotoRemovalReview(library: library, scope: original, photos: [second], single: true)
                 }
             }
         }
         .padding(.horizontal)
         .navigationTitle("Compare")
         .navigationBarTitleDisplayMode(.inline)
+    }
     }
 }

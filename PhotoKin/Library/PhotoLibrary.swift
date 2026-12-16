@@ -122,7 +122,16 @@ final class PhotoLibrary {
     private(set) var albums: [LibraryAlbum] = []
     private(set) var albumID: String?
 
-    init(reader: any PhotoLibraryReading, defaults: UserDefaults = .standard) {
+    private var radiusSource: (id: String, stamp: Date?)?
+    private(set) var filterNotice = ""
+    private var purgePending = false
+    var submitting = false
+    var removalStatus = ""
+    var reviewGeneration = 0
+
+    init(reader: any PhotoLibraryReading, defaults: UserDefaults = .standard, inventory: FeatureInventory? = nil) {
+        self.inventory = inventory
+        purgePending = inventory != nil && defaults.bool(forKey: "pendingInventoryPurge")
         self.reader = reader
         self.defaults = defaults
         access = reader.authorization
@@ -146,9 +155,7 @@ final class PhotoLibrary {
         if ProcessInfo.processInfo.arguments.contains("--sample-library") {
             return PhotoLibrary(reader: SamplePhotoReader())
         }
-        let library = PhotoLibrary(reader: SystemPhotoReader())
-        library.inventory = FeatureInventory()
-        return library
+        return PhotoLibrary(reader: SystemPhotoReader(), inventory: FeatureInventory())
     }
 
     func requestAccess() async {
@@ -156,12 +163,17 @@ final class PhotoLibrary {
         reload()
     }
 
-    func setFilters(dateRange range: PhotoDateRange?, albumID: String?, radius: PhotoRadius? = nil) {
+    func setFilters(dateRange range: PhotoDateRange?, albumID: String?, radius: PhotoRadius? = nil, source: LibraryPhoto? = nil) {
+        if let source { radiusSource = (source.id, source.modificationDate) }
         guard dateRange != range || self.albumID != albumID || self.radius != radius else { return }
+        filterNotice = ""
+        if source == nil && (radius == nil || radius?.latitude != self.radius?.latitude || radius?.longitude != self.radius?.longitude) {
+            radiusSource = nil
+        }
         self.radius = radius
         dateRange = range
         self.albumID = albumID
-        reload()
+        reload(preserveCenter: true)
     }
 
     func revalidateOnForeground() {
@@ -171,13 +183,21 @@ final class PhotoLibrary {
         }
     }
 
-    func reload(clearCache: Bool = false) {
+    func reload(clearCache: Bool = false, preserveCenter: Bool = false) {
+        if radiusSource != nil && (!preserveCenter || reader.hasPendingChange || access != reader.authorization) {
+            radius = nil
+            radiusSource = nil
+            filterNotice = "Photo center cleared. Check filters before continuing."
+        }
         revision += 1
         cancelImageTasks()
         let visibleCount = max(photos.count, Self.pageSize)
         access = reader.authorization
         albums = access == .authorized ? reader.albums() : []
-        if access != .authorized { albumID = nil }
+        if let id = albumID, !albums.contains(where: { $0.id == id }) {
+            albumID = nil
+            filterNotice = "Album unavailable. Choose filters again."
+        }
         let accessibleCount = reader.reload(dateRange: dateRange, albumID: albumID)
         count = access == .authorized || access == .limited ? accessibleCount : 0
         filteringTask?.cancel()
@@ -201,6 +221,7 @@ final class PhotoLibrary {
                     await Task.yield()
                 }
                 guard !Task.isCancelled, revision == generation else { return }
+                guard reader.authorization == access, !reader.hasPendingChange else { reload(); return }
                 filteredIndices = indices
                 count = indices.count
                 photos = visiblePhotos(in: 0..<min(visibleCount, count))
@@ -209,6 +230,10 @@ final class PhotoLibrary {
         } else {
             photos = visiblePhotos(in: 0..<min(visibleCount, count))
         }
+    }
+
+    func waitForFiltering() async {
+        await filteringTask?.value
     }
 
     private func visiblePhotos(in range: Range<Int>) -> [LibraryPhoto] {
@@ -223,6 +248,9 @@ final class PhotoLibrary {
 
     private func reconcile(clear: Bool) {
         guard let inventory else { return }
+        purgePending = purgePending || clear || access != .authorized
+        defaults.set(purgePending, forKey: "pendingInventoryPurge")
+        let purge = purgePending
         preparation?.cancel()
         inventoryFailed = false
         inventoryProgress = 0
@@ -234,16 +262,20 @@ final class PhotoLibrary {
         preparation = Task { [weak self] in
             guard let self else { return }
             do {
-                try await inventory.begin(generation, authorized: full, clear: clear)
+                try await inventory.begin(generation, authorized: full, clear: purge, resetDamaged: clear)
+                guard revision == generation, !Task.isCancelled else { return }
+                purgePending = false
+                defaults.removeObject(forKey: "pendingInventoryPurge")
                 guard full else { return }
                 for start in stride(from: 0, to: total, by: Self.pageSize) {
                     guard !Task.isCancelled, revision == generation, reader.authorization == .authorized,
                           !reader.hasPendingChange else { return }
                     try await inventory.stage(reader.photos(in: start..<min(total, start + Self.pageSize)), generation: generation)
-                    if revision == generation { inventoryProgress = min(total, start + Self.pageSize) }
+                    if revision == generation { inventoryProgress = min(total - 1, start + Self.pageSize) }
                 }
                 guard !Task.isCancelled, revision == generation else { return }
                 try await inventory.finish(generation, completeLibrary: complete)
+                if revision == generation { inventoryProgress = total }
             } catch {
                 if revision == generation { inventoryFailed = true }
             }
@@ -253,18 +285,26 @@ final class PhotoLibrary {
     func cached(_ photo: LibraryPhoto, mode: SearchMode, scope: PhotoReadScope) async -> SearchFeature? {
         guard let inventory, access == .authorized else { return nil }
         await preparation?.value
-        guard isCurrent(scope), !Task.isCancelled else { return nil }
+        guard !purgePending, !inventoryFailed, isCurrent(scope), !Task.isCancelled else { return nil }
         return await inventory.read(photo, mode: mode, generation: scope.revision)
     }
 
     func cache(_ feature: SearchFeature, photo: LibraryPhoto, mode: SearchMode, scope: PhotoReadScope) async {
-        guard let inventory, access == .authorized, isCurrent(scope), !Task.isCancelled else { return }
+        guard let inventory, access == .authorized, !purgePending, !inventoryFailed, isCurrent(scope), !Task.isCancelled else { return }
         do { try await inventory.save(feature, photo: photo, mode: mode, generation: scope.revision) }
         catch { if scope == self.scope { inventoryFailed = true } }
     }
 
+    @ObservationIgnored private var captionReads = 0
+
     func city(for photo: LibraryPhoto, scope: PhotoReadScope) async -> String? {
         guard isCurrent(scope), !Task.isCancelled else { return nil }
+        while captionReads >= 3 {
+            do { try await Task.sleep(for: .milliseconds(50)) } catch { return nil }
+            guard isCurrent(scope) else { return nil }
+        }
+        captionReads += 1
+        defer { captionReads -= 1 }
         let name = await reader.city(for: photo)
         return isCurrent(scope) && !Task.isCancelled ? name : nil
     }
@@ -548,7 +588,7 @@ private final class SamplePhotoReader: PhotoLibraryReading {
     func photos(in range: Range<Int>) -> [LibraryPhoto] {
         range.map { index in
             let sample = SampleLibrary.items[index]
-            return LibraryPhoto(id: sample.id, index: index, date: nil, isFavorite: false, title: sample.title)
+            return LibraryPhoto(id: sample.id, index: index, date: nil, isFavorite: false, title: sample.title, modificationDate: Date(timeIntervalSince1970: 1))
         }
     }
 
