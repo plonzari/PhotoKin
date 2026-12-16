@@ -48,3 +48,9 @@ For first setup, follow [Installation](INSTALLATION.md). Useful information for 
 | Auto-refresh missed the deadline | Ensure the latest IPA is enrolled, the PC and daemon are running, and Sideloadly can see the iPhone. Use the last verified IPA for a manual USB refresh. Keep the existing app in place so the same-identity install can reuse its local data. |
 
 [Apple Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/) · [PhotoKin update and refresh walkthrough](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed)
+
+## Candidate recovery
+
+Keep the original ZIP and unsigned IPA. A fresh development build has its own identity and needs fresh acceptance. For expiry follow [promotion recovery](INSTALLATION.md#7-promote-a-confirmed-iphone-build). If the signer or effective ID differs, stop before installation and restore the original settings.
+
+After permission changes check filters and selected access in Explore. Restart interrupted scans after unlocking the phone. Compatible full-access results may be reused. For a cache error free space and refresh first. Clearing removes saved analysis. Keep optional network services off when offline and use numerical results if the model is unavailable.

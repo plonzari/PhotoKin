@@ -1,5 +1,15 @@
 # PhotoKin handoff
 
+## 1.0.0 candidate preparation · 16 December 2026
+
+Astra recorded the owner's About confirmation for 0.2.2 build 22. We verified the unsigned package, manifest, source tag and original ZIP independently. The signed phone binary was not inspected. Local recovery branch codex/pre-1.0 at 1b4cf29 differs from d8210ca only in documentation. Private recovery copies include the Git bundle, build 22 and [stable 13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13). For rollback review schema and signer compatibility, then sign the archived 22 IPA in place. Never uninstall. Rollback cannot undo a Photos deletion.
+
+GitHub release immutability enabled with approval. Pending Xcode 27 compilation, simulator and [device acceptance](RELEASE_1.0_ACCEPTANCE.md). No stable promotion. Use GPT-6.2 Sol with high reasoning for fixes and medium for verified promotion.
+
+[Astra audit](RELEASE_1.0_AUDIT.md) · [Plan](RELEASE_1.0_PLAN.md) · [Proposals only](FUTURE_RELEASES.md)
+
+## Historical build 22 handoff
+
 **2026-12-16 · 0.2.2 build 22 · Experimental · Hardware acceptance pending**
 
 - [Permanent unsigned IPA](https://github.com/plonzari/PhotoKin/releases/download/experimental-22-1/PhotoKin-unsigned.ipa) · [Manifest and checksum](https://github.com/plonzari/PhotoKin/releases/tag/experimental-22-1) · [Actions run](https://github.com/plonzari/PhotoKin/actions/runs/49684361043) · [ZIP](https://github.com/plonzari/PhotoKin/actions/runs/49684361043/artifacts/16949320530)

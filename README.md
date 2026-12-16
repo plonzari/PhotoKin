@@ -2,7 +2,15 @@
 
 PhotoKin is a native iPhone app for finding and comparing similar photos. It analyzes photos on the device. The main screen and About both say **Inspired by Nicu**.
 
-**Explore photos.** Stable 0.2.1 compares up to 200 nearby photos. Experimental 0.2.2 adds filtered library searches, visual, moment, subject and appearance comparisons, grouping and manual batch removal after review. Deletion can sync to other devices. Downloads from iCloud start off. See [Progress](PROGRESS.md) for validation.
+**1.0.0 is a release candidate.** [Latest stable](https://github.com/plonzari/PhotoKin/releases/latest) remains 0.2.1 build 13. See [candidate evidence](PROGRESS.md) before downloading. The features below describe 1.0.
+
+- **Clean** suggests possible copies and photos of the same moment. **Subjects** groups shared labels. **Aesthetics** compares color and layout.
+- **Explore** combines dates, albums and location. Pick a seed for Visual, Moment, Subject or Appearance search. Compare side by side, zoom, adjust thresholds or try optional local quality and model review.
+- **Settings** controls iCloud downloads, favorite protection and cached analysis. **About** shows the installed version, build and bundle ID.
+
+Scores are relative. Search keeps up to 500 matches and bounded grouping can miss pairs. Limited access restricts coverage and disables persistent reuse. Local cache entries can be evicted. Downloads and Apple Maps lookup start off. Maps lookup sends coordinates to Apple when requested. Inference stays on the iPhone. Removal requires selection, image review, confirmation and Photos approval. It can affect iCloud, shared libraries and other devices.
+
+**Updating from Windows** requires iOS 27 or later. [Verify the IPA and sign in place with Sideloadly](INSTALLATION.md#6-update-in-place-and-keep-the-app-signed). Keep the existing app installed and preserve the effective identifier, account and team. See [release notes](RELEASE_NOTES.md) and [device acceptance](RELEASE_1.0_ACCEPTANCE.md).
 
 | Start here | Use it for |
 | --- | --- |
@@ -24,7 +32,7 @@ PhotoKin is a native iPhone app for finding and comparing similar photos. It ana
 
 The [iOS workflow](.github/workflows/ios.yml) uses `xcode-27`, a standard arm64 runner with free standard runner usage for public repositories. As of 2026-12-15 its inventory lists Xcode 27.2 and iPhone 18 Pro simulators on iOS 27.0 and 27.2. Check the current inventory and SDK matrix before changing the pin. [GitHub runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) · [Standard runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) · [Apple SDK matrix](https://developer.apple.com/xcode/system-requirements/)
 
-1. The workflow runs on relevant pull requests and pushes to `main`, and supports manual dispatch. It uses `contents: read` and cancels superseded branch runs. Checkout v7.0.1 and upload-artifact v7.0.2 use their full release commit SHAs. Checkout does not persist credentials. The device job uses no signing secrets. [GitHub action pinning](https://docs.github.com/en/actions/reference/security/secure-use)
+1. Relevant main pushes build separately and archive a prerelease. Superseded PR runs can cancel. Only the archive job receives release write access.
 2. It selects Xcode 27.2 via `DEVELOPER_DIR`, logs the runner image, Xcode build, Swift version, SDKs and simulators, then resolves an available iOS 27 iPhone by UDID. The selector prefers the 18 Pro, then the newest available runtime within that model preference.
 3. It verifies the published SHA-256 for XcodeGen 2.49.1, then generates the project from [project.yml](project.yml). The shared PhotoKin scheme builds the app and runs both test targets. The deployment floor is iOS 27.0, the device family is iPhone, and the app ID is `com.sorin.photokin`. CI uses the workflow run number as the bundle build number. [XcodeGen release](https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1)
 4. It builds Release for generic **device** iOS in a fresh build directory. The PhotoKin target sets its device family explicitly so the generated app targets iPhone. The workflow checks the device package before starting simulator tests. Key macOS commands are below. [Apple Xcode CLI](https://developer.apple.com/documentation/xcode/xcode-command-line-tool-reference) · [Apple build settings](https://developer.apple.com/documentation/xcode/build-settings-reference)
@@ -87,4 +95,4 @@ From PowerShell in this checkout, choose one command. The script checks SHA-256 
 .\Scripts\Get-PhotoKin.ps1 -Experimental -Destination .\build\experimental
 ```
 
-[Install and test on iPhone](INSTALLATION.md#10-validate-the-expanded-experimental-build). [See the latest tested revision and limitations](PROGRESS.md).
+[Install and test on iPhone](RELEASE_1.0_ACCEPTANCE.md). [See the latest tested revision and limitations](PROGRESS.md).
