@@ -171,7 +171,7 @@ struct ExploreView: View {
                     ContentUnavailableView(
                         "No photos to browse",
                         systemImage: "photo",
-                        description: Text(library.dateRange == nil && library.albumID == nil
+                        description: Text(library.radius == nil && library.dateRange == nil && library.albumID == nil
                             ? "Add photos to Apple Photos or share more of your library with PhotoKin."
                             : "No accessible photos match the selected filters.")
                     )

@@ -106,6 +106,8 @@ final class PhotoLibrary {
     @ObservationIgnored private var inventory: FeatureInventory?
     @ObservationIgnored private var preparation: Task<Void, Never>?
     private(set) var inventoryFailed = false
+    private(set) var inventoryProgress = 0
+    private(set) var inventoryTotal = 0
     private var policyRevision = 0
     private(set) var allowsDownloads: Bool
     private(set) var access: PHAuthorizationStatus
@@ -223,6 +225,8 @@ final class PhotoLibrary {
         guard let inventory else { return }
         preparation?.cancel()
         inventoryFailed = false
+        inventoryProgress = 0
+        inventoryTotal = access == .authorized ? count : 0
         let generation = revision
         let full = access == .authorized
         let total = count
@@ -236,6 +240,7 @@ final class PhotoLibrary {
                     guard !Task.isCancelled, revision == generation, reader.authorization == .authorized,
                           !reader.hasPendingChange else { return }
                     try await inventory.stage(reader.photos(in: start..<min(total, start + Self.pageSize)), generation: generation)
+                    if revision == generation { inventoryProgress = min(total, start + Self.pageSize) }
                 }
                 guard !Task.isCancelled, revision == generation else { return }
                 try await inventory.finish(generation, completeLibrary: complete)

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Photos
 
 struct SettingsView: View {
     let library: PhotoLibrary
@@ -8,6 +9,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                NavigationLink("About") { AboutView() }
                 Section {
                     Toggle("Download from iCloud", isOn: Binding(
                         get: { library.allowsDownloads },
@@ -20,14 +22,29 @@ struct SettingsView: View {
                     Text("iCloud downloads can use cellular data. Comparisons run on this iPhone. Photo removal requires your review and confirmation.")
                 }
 
+                Section("Access and scanning") {
+                    switch library.access {
+                    case .authorized: Text("Full Photos access")
+                    case .limited: Text("Limited access. Manage selected photos in Explore.")
+                    case .notDetermined: Button("Allow Photos access") { Task { await library.requestAccess() } }
+                    case .restricted: Text("Photos access is restricted.")
+                    default: Text("Photos access is off.")
+                    }
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        Link("Open app settings", destination: url)
+                    }
+                    if library.inventoryTotal > 0 {
+                        ProgressView("Inventory \(library.inventoryProgress) of \(library.inventoryTotal)",
+                                     value: Double(library.inventoryProgress), total: Double(library.inventoryTotal))
+                    }
+                    Button("Stop searches and refresh inventory") { library.reload() }
+                    Text("Start or pause analysis in Clean, Subjects or Aesthetics. Apple Maps lookup requires consent in the photo location view.")
+                }
+
                 Section("Analysis cache") {
                     Button("Clear cached analysis") { library.reload(clearCache: true) }
                     if library.inventoryFailed { Text("Cache unavailable. Analysis can continue without reuse.") }
                     Text("Full access allows reuse of local analysis after interruption. Clearing stops active searches and leaves Photos untouched.")
-                }
-
-                NavigationLink("About") {
-                    AboutView()
                 }
             }
             .navigationTitle("Settings")

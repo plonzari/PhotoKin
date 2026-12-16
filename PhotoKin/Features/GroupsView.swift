@@ -60,6 +60,7 @@ struct GroupsView: View {
                             Button("Pause scan") { request = nil }
                         } else {
                             Button(!finder.completed && finder.progress > 0 ? "Resume scan" : "Find groups") {
+                                finder.invalidate()
                                 request = PhotoSearchRequest(scope: library.scope, mode: mode)
                             }
                         }
@@ -160,7 +161,7 @@ struct GroupsView: View {
                                      scope: request.scope, threshold: threshold.wrappedValue)
             }
             .task(id: request) {
-                guard let request else { return }
+                guard let request, !finder.completed else { return }
                 await finder.scan(library: library, mode: mode, scope: request.scope)
             }
         }

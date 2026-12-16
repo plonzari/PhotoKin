@@ -47,7 +47,7 @@ struct PhotoSearchView: View {
         .navigationTitle("Similar Photos")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: activeRequest) {
-            guard let activeRequest else { return }
+            guard let activeRequest, search.request != activeRequest else { return }
             assessment = nil
             review = MatchReview()
             byQuality = false
@@ -269,7 +269,12 @@ private struct PhotoPreview: View {
         .navigationTitle("Photo")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let comparison {
+            if activeScope != nil, let latitude = photo.latitude, let longitude = photo.longitude {
+                NavigationLink {
+                    PhotoPlaceView(library: library, scope: scope, latitude: latitude, longitude: longitude)
+                } label: { Label("Photo location", systemImage: "mappin.circle") }
+            }
+            if activeScope != nil, let comparison {
                 NavigationLink("Compare") {
                     PhotoComparison(library: library, first: comparison, second: photo)
                 }
@@ -348,7 +353,7 @@ private struct PhotoPreview: View {
 
 struct PhotoRemovalReview: View {
     let library: PhotoLibrary
-    let photos: [LibraryPhoto]
+    @State private var photos: [LibraryPhoto]
     @AppStorage("protectFavorites") private var protectFavorites = true
     @State private var deletion = PhotoDeletion()
     @State private var confirming = false
@@ -360,7 +365,7 @@ struct PhotoRemovalReview: View {
 
     init(library: PhotoLibrary, photos: [LibraryPhoto]) {
         self.library = library
-        self.photos = photos
+        _photos = State(initialValue: photos)
         _reviewedScope = State(initialValue: library.scope)
     }
 
@@ -373,6 +378,7 @@ struct PhotoRemovalReview: View {
                             PhotoThumbnail(library: library, photo: photo)
                                 .frame(width: 100, height: 100)
                             VStack(alignment: .leading) {
+                                PlaceCaption(library: library, photo: photo)
                                 if let date = photo.date {
                                     Text(date, format: .dateTime.year().month().day().hour().minute())
                                 }
@@ -393,7 +399,7 @@ struct PhotoRemovalReview: View {
                             .foregroundStyle(.secondary)
                     }
                     Button("Delete selected (\(photos.count))", role: .destructive) { confirming = true }
-                        .disabled(deletion.state != .ready || (protectFavorites && photos.contains(where: \.isFavorite)) || photos.contains(where: { $0.modificationDate == nil }))
+                        .disabled(photos.isEmpty || deletion.state != .ready || (protectFavorites && photos.contains(where: \.isFavorite)) || photos.contains(where: { $0.modificationDate == nil }))
                 }
             }
             switch deletion.state {

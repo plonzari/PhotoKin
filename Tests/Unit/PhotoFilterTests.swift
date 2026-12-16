@@ -7,6 +7,22 @@ import UIKit
 @MainActor
 struct PhotoFilterTests {
     @Test
+    func radiusIntersectsDateAndAlbumBeforeChoosingSeed() async throws {
+        let reader = FilterReader()
+        let library = PhotoLibrary(reader: reader)
+        library.reload()
+        let day = try #require(PhotoDateRange(from: reader.day, through: reader.day))
+        library.setFilters(dateRange: day, albumID: "album",
+                           radius: PhotoRadius(latitude: 0, longitude: 0, kilometers: 1))
+        for _ in 0..<100 where library.filtering { await Task.yield() }
+        #expect(!library.filtering)
+        #expect(library.photos.map(\.id) == ["b"])
+        let seed = try #require(library.photos.first)
+        #expect(library.containsCurrentSeed(seed))
+        #expect(library.searchPage(start: 0, excluding: seed.id).isEmpty)
+    }
+
+    @Test
     func filtersApplyBeforePagingAndSearch() throws {
         let reader = FilterReader()
         let defaults = UserDefaults(suiteName: "PhotoKinTests-\(UUID())")!
@@ -50,7 +66,8 @@ private final class FilterReader: PhotoLibraryReading {
             (dateRange?.includes(item.1) ?? true) && (albumID == nil || item.2)
         }
         visible = selected.enumerated().map { index, item in
-            LibraryPhoto(id: item.0, index: index, date: item.1, isFavorite: false)
+            LibraryPhoto(id: item.0, index: index, date: item.1, isFavorite: false,
+                         latitude: item.0 == "a" ? nil : 0, longitude: 0)
         }
         return visible.count
     }
