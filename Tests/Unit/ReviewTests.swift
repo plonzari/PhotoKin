@@ -75,7 +75,7 @@ struct ReviewTests {
         try await db.begin(1, authorized: true)
         let start = ContinuousClock.now
         for offset in stride(from: 0, to: size, by: 120) {
-            let page = (offset..<min(offset+120, size)).map {
+            let page = (offset..<min(offset + 120, size)).map {
                 LibraryPhoto(id: "fixture-\($0)", index: $0, date: nil, isFavorite: false,
                              modificationDate: Date(timeIntervalSinceReferenceDate: 1))
             }

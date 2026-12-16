@@ -12,12 +12,12 @@ struct CopySignature: Codable, Sendable {
         var sums = [0, 0, 0]
         for i in stride(from: 0, to: rgba.count, by: 4) {
             for c in 0..<3 { sums[c] += Int(rgba[i + c]) }
-            gray.append((Int(rgba[i]) * 3 + Int(rgba[i+1]) * 6 + Int(rgba[i+2])) / 10)
+            gray.append((Int(rgba[i]) * 3 + Int(rgba[i + 1]) * 6 + Int(rgba[i + 2])) / 10)
         }
         color = sums.map { Double($0) / 576 }
         var result: [[UInt8]] = []
         for width in [24, 20, 16] {
-            let origins = width == 24 ? [0] : [0, (24-width)/2, 24-width]
+            let origins = width == 24 ? [0] : [0, (24 - width) / 2, 24 - width]
             for y in origins {
                 for x in origins {
                     var tile: [UInt8] = []
@@ -25,13 +25,13 @@ struct CopySignature: Codable, Sendable {
                         for col in 0..<8 {
                             var sum = 0
                             var count = 0
-                            for j in (row*width/8)..<((row+1)*width/8) {
-                                for i in (col*width/8)..<((col+1)*width/8) {
-                                    sum += gray[(j+y)*24+i+x]
+                            for j in (row * width / 8)..<((row + 1) * width / 8) {
+                                for i in (col * width / 8)..<((col + 1) * width / 8) {
+                                    sum += gray[(j + y) * 24 + i + x]
                                     count += 1
                                 }
                             }
-                            tile.append(UInt8(sum/count))
+                            tile.append(UInt8(sum / count))
                         }
                     }
                     result.append(tile)

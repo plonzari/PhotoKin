@@ -503,27 +503,27 @@ private struct PhotoComparison: View {
         if original != library.scope || generation != library.reviewGeneration {
             Text("Photos changed. Return to the library.")
         } else {
-        HStack(spacing: 8) {
-            VStack {
-                Text("Seed").font(.caption)
-                PhotoPreview(library: library, photo: first)
-                    .accessibilityLabel("Seed photo")
-                NavigationLink("Review removal") {
-                    PhotoRemovalReview(library: library, scope: original, photos: [first], single: true)
+            HStack(spacing: 8) {
+                VStack {
+                    Text("Seed").font(.caption)
+                    PhotoPreview(library: library, photo: first)
+                        .accessibilityLabel("Seed photo")
+                    NavigationLink("Review removal") {
+                        PhotoRemovalReview(library: library, scope: original, photos: [first], single: true)
+                    }
+                }
+                VStack {
+                    Text("Match").font(.caption)
+                    PhotoPreview(library: library, photo: second)
+                        .accessibilityLabel("Match photo")
+                    NavigationLink("Review removal") {
+                        PhotoRemovalReview(library: library, scope: original, photos: [second], single: true)
+                    }
                 }
             }
-            VStack {
-                Text("Match").font(.caption)
-                PhotoPreview(library: library, photo: second)
-                    .accessibilityLabel("Match photo")
-                NavigationLink("Review removal") {
-                    PhotoRemovalReview(library: library, scope: original, photos: [second], single: true)
-                }
-            }
+            .padding(.horizontal)
+            .navigationTitle("Compare")
+            .navigationBarTitleDisplayMode(.inline)
         }
-        .padding(.horizontal)
-        .navigationTitle("Compare")
-        .navigationBarTitleDisplayMode(.inline)
-    }
     }
 }
