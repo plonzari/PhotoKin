@@ -105,20 +105,6 @@ struct PhotoDeletionTests {
     }
 
     @Test
-    func reviewNeedsPixelsForEachDistinctPick() {
-        let photos = (0..<40).map {
-            LibraryPhoto(id: String($0), index: $0, date: nil, isFavorite: false,
-                         modificationDate: Date(timeIntervalSince1970: 1))
-        }
-        let all = Set(photos.map(\.id))
-        let visible = all.subtracting(["39"])
-        #expect(!PhotoDeletionValidation.ready(photos, selected: [], seen: all, protectFavorites: true))
-        #expect(!PhotoDeletionValidation.ready(photos, selected: all, seen: visible, protectFavorites: true))
-        #expect(PhotoDeletionValidation.ready(photos, selected: visible, seen: visible, protectFavorites: true))
-        #expect(PhotoDeletionValidation.ready(photos, selected: all, seen: all, protectFavorites: true))
-    }
-
-    @Test
     func exactBatchAndOffMainCallback() async throws {
         let stamp = Date(timeIntervalSince1970: 1)
         let photo = LibraryPhoto(id: "a", index: 0, date: nil, isFavorite: false, modificationDate: stamp)

@@ -6,7 +6,7 @@ struct GroupsView: View {
     let mode: SearchMode
     let title: String
     var browse: (() -> Void)? = nil
-    var switchMode: ((SearchMode) -> Void)? = nil
+    var switchMode: (@MainActor @Sendable (SearchMode) -> Void)? = nil
 
     @AppStorage("visualSimilarityThreshold") private var visualThreshold = 0.45
     @AppStorage("momentSimilarityThreshold") private var momentThreshold = 0.45
