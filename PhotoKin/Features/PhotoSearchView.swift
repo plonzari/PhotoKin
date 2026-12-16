@@ -231,7 +231,7 @@ struct PhotoSearchView: View {
     }
 }
 
-private struct PhotoPreview: View {
+struct PhotoPreview: View {
     let library: PhotoLibrary
     let photo: LibraryPhoto
     let comparison: LibraryPhoto?

@@ -105,6 +105,9 @@ struct GroupsView: View {
                                             }
                                         }
                                         PlaceCaption(library: library, photo: photo)
+                                        NavigationLink("Inspect photo") {
+                                            PhotoPreview(library: library, photo: photo)
+                                        }
                                         Toggle("Select for removal", isOn: Binding(
                                             get: { selected.contains(photo) },
                                             set: { include in

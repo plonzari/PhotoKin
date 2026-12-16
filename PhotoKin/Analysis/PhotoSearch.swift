@@ -16,7 +16,7 @@ struct PhotoSearchRequest: Equatable {
 @MainActor
 @Observable
 final class PhotoSearch {
-    static let resultLimit = 500
+    nonisolated static let resultLimit = 500
     enum Phase: Equatable {
         case searching, finished, stopped, empty, seedUnavailable, seedInCloud
     }
@@ -103,6 +103,12 @@ final class PhotoSearch {
         for start in stride(from: 0, to: inventoryCount, by: PhotoLibrary.pageSize) {
             guard isCurrent() else { return }
             let candidates = library.searchPage(start: start, excluding: seed.id)
+            var page: [PhotoMatch] = []
+            defer {
+                if self.request == request && library.isCurrent(scope) {
+                    matches = Self.merge(matches, page)
+                }
+            }
             for photo in candidates {
                 guard isCurrent() else { return }
                 let comparison = await load(photo, isSeed: false)
@@ -110,7 +116,7 @@ final class PhotoSearch {
                 if let comparison {
                     if let similarity = score(reference, comparison) {
                         let adjusted = SearchModes.adjusted(similarity, mode: request.mode, first: seed, second: photo)
-                        retain(PhotoMatch(photo: photo, score: adjusted))
+                        page.append(PhotoMatch(photo: photo, score: adjusted))
                     } else {
                         unavailableCount += 1
                     }
@@ -121,19 +127,7 @@ final class PhotoSearch {
         phase = .finished
     }
 
-    private func retain(_ match: PhotoMatch) {
-        guard matches.count == Self.resultLimit else {
-            matches.append(match)
-            return
-        }
-        guard let worst = matches.indices.min(by: { a, b in
-            matches[a].score == matches[b].score
-                ? matches[a].id > matches[b].id
-                : matches[a].score < matches[b].score
-        }) else { return }
-        if match.score > matches[worst].score ||
-            (match.score == matches[worst].score && match.id < matches[worst].id) {
-            matches[worst] = match
-        }
+    nonisolated static func merge(_ retained: [PhotoMatch], _ page: [PhotoMatch]) -> [PhotoMatch] {
+        Array(VisualSimilarity.ranked(retained + page, threshold: 0).prefix(resultLimit))
     }
 }
