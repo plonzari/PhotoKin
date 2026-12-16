@@ -1,5 +1,13 @@
 # PhotoKin 1.0.0 release candidate
 
+**1.0.0 build 24 · attempt 1 · 16 December 2026 · Awaiting physical iPhone acceptance**
+
+[Unsigned IPA](https://github.com/plonzari/PhotoKin/releases/download/experimental-24-1/PhotoKin-unsigned.ipa) · [Immutable prerelease and checksum](https://github.com/plonzari/PhotoKin/releases/tag/experimental-24-1) · [Actions](https://github.com/plonzari/PhotoKin/actions/runs/49715451710) · [Artifact ZIP](https://github.com/plonzari/PhotoKin/actions/runs/49715451710/artifacts/16962881091) · [Source 91157115c00e1ed4b039bfb7e34cf347c59e4287](https://github.com/plonzari/PhotoKin/commit/91157115c00e1ed4b039bfb7e34cf347c59e4287)
+
+Unsigned IPA SHA-256 `06457904ed2927cb4f87d64034b342c1f8edf9cf1324e37c6ca0b80e4f623ae0`
+
+Xcode 27.2 built the unsigned arm64 iPhone Release and verified packaging. On iPhone 18 Pro simulator with iOS 27.2, 44 unit tests and one UI test passed with zero failures and zero skips. Physical-device validation is pending. [Stable 13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) remains Latest.
+
 Find possible duplicates, moments, subjects and similar compositions. Filter by date, album or location, compare photos side by side and inspect details with zoom. Optional local quality estimates and supported Apple Intelligence comparisons never select items.
 
 ## Changes since stable build 13

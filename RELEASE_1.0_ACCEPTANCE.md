@@ -8,21 +8,23 @@ Record **pass, fail or unverified** for each item. Keep the full installed ID, a
 
 ## Engineer before handoff
 
-- [ ] Independently preserve 22 and 13. Review the staged diff, secrets, pins, links and script tests. Verify synthetic launch cannot write to Photos.
+See [evidence and remaining coverage gaps](PROGRESS.md). Unchecked engineering items include partial coverage.
+
+- [x] Independently preserve 22 and 13. Review the staged diff, secrets, pins, links and script tests. Verify synthetic launch cannot write to Photos.
 - [ ] **Automation** passes access transitions, stale callbacks, missing metadata, image failures, exact selection, cancellation, favorite protection, two submissions racing, refusal, uncertain outcome and no retry. Only fake writers.
 - [ ] **Analysis** passes four-mode scores, strict cutoffs, seed exclusion and exact top 500, duplicate decoys, real posting keys, incompatible A–B–C, bounded weak labels, quality/model fallback, map consent and no stale GPS.
 - [ ] **Persistence** passes populated upgrade, partial scan/reopen parity, one edit, filtered reconciliation, version change, corrupt/full storage, purge, late saves and retained preferences. Review synthetic 1k/10k/100k measurements and cancellation.
-- [ ] **CI** confirms Xcode 27 simulator unit and UI totals, zero failures and reviewed skips. Separately verify unsigned Release device build, arm64, iPhone only, iOS 27.0, `com.sorin.photokin`, version 1.0.0 and increasing build. Inspect IPA contents and absence of signing material.
-- [ ] **Archive** matches the specific successful main push and attempt. Save original ZIP, API digest, run summary, manifest, checksum and IPA privately before expiry. Compare experimental assets, verify prerelease status and immutability. Latest and build 22 remain unchanged.
+- [x] **CI** confirms Xcode 27 simulator unit and UI totals, zero failures and reviewed skips. Separately verify unsigned Release device build, arm64, iPhone only, iOS 27.0, `com.sorin.photokin`, version 1.0.0 and increasing build. Inspect IPA contents and absence of signing material.
+- [x] **Archive** matches the specific successful main push and attempt. Save original ZIP, API digest, run summary, manifest, checksum and IPA privately before expiry. Compare experimental assets, verify prerelease status and immutability. Latest and build 22 remain unchanged.
 
 | Record once for this candidate | Verified value |
 | --- | --- |
-| Version / build / attempt | 1.0.0 / ___ / ___ |
-| Full source commit and run URL | ___ |
-| Xcode, simulator OS, unit/UI totals and skips | ___ |
-| Unsigned device build / package outcome | ___ |
-| Artifact ID, URL, ZIP SHA-256, expiry | ___ |
-| Pinned experimental release / unsigned IPA SHA-256 | ___ |
+| Version / build / attempt | 1.0.0 / 24 / 1 |
+| Full source commit and run URL | [91157115c00e1ed4b039bfb7e34cf347c59e4287](https://github.com/plonzari/PhotoKin/commit/91157115c00e1ed4b039bfb7e34cf347c59e4287) · [run](https://github.com/plonzari/PhotoKin/actions/runs/49715451710) |
+| Xcode, simulator OS, unit/UI totals and skips | Xcode 27.2 · iPhone 18 Pro simulator 27.2 · 44 unit + 1 UI passed · 0 skipped |
+| Unsigned device build / package outcome | Release and packaging passed |
+| Artifact ID, URL, ZIP SHA-256, expiry | [16962881091](https://github.com/plonzari/PhotoKin/actions/runs/49715451710/artifacts/16962881091) · b820fd6e72694d9df01a3da387699fb8ca02c86fac7191633e8cd09e0f0e8837 · 2026-12-23 04:15:30 UTC |
+| Pinned experimental release / unsigned IPA SHA-256 | [experimental-24-1](https://github.com/plonzari/PhotoKin/releases/tag/experimental-24-1) · 06457904ed2927cb4f87d64034b342c1f8edf9cf1324e37c6ca0b80e4f623ae0 |
 | Phone OS / session date / exceptions | ___ |
 
 ## Owner on Windows and iPhone

@@ -1,10 +1,26 @@
 # PhotoKin handoff
 
-## 1.0.0 candidate preparation · 16 December 2026
+**1.0.0 build 24 · attempt 1 · 16 December 2026 · Awaiting physical iPhone acceptance**
+
+[Unsigned IPA](https://github.com/plonzari/PhotoKin/releases/download/experimental-24-1/PhotoKin-unsigned.ipa) · [Immutable prerelease and checksum](https://github.com/plonzari/PhotoKin/releases/tag/experimental-24-1) · [Actions](https://github.com/plonzari/PhotoKin/actions/runs/49715451710) · [Artifact ZIP](https://github.com/plonzari/PhotoKin/actions/runs/49715451710/artifacts/16962881091) · [Source 91157115c00e1ed4b039bfb7e34cf347c59e4287](https://github.com/plonzari/PhotoKin/commit/91157115c00e1ed4b039bfb7e34cf347c59e4287)
+
+Unsigned IPA SHA-256 `06457904ed2927cb4f87d64034b342c1f8edf9cf1324e37c6ca0b80e4f623ae0`
+
+Xcode 27.2 built the unsigned arm64 iPhone Release and verified packaging. On iPhone 18 Pro simulator with iOS 27.2, 44 unit tests and one UI test passed with zero failures and zero skips. Physical-device validation is pending. [Stable 13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) remains Latest.
+
+## Candidate evidence
+
+- Original ZIP SHA-256 `b820fd6e72694d9df01a3da387699fb8ca02c86fac7191633e8cd09e0f0e8837`, GitHub expiry 23 December 2026 at 04:15:30 UTC. Saved separately with evidence and three verified files. Matched manifest, checksum basename, GitHub digests, pinned tag and direct IPA. Eight IPA entries, expected app files, no signature command or provisioning profile. Bundle com.sorin.photokin, minimum iOS 27.0, family 1.
+- Windows checks passed for Swift syntax, Python compilation and mock promotion tests, PowerShell parsing and synthetic downloads, YAML parsing, local links, ignore rules and Git whitespace. Build [23](https://github.com/plonzari/PhotoKin/actions/runs/49714067829) failed compiling a duplicate test. Removed it and isolated the picker callback. Build 24 had only App Intents metadata warnings for an unused framework.
+- Synthetic simulator results included 100,000 inventory records in 0.48 seconds, top 500 of 100,000 in 0.77 seconds and 352 bytes per synthetic Appearance record. These do not establish device performance, peak memory, battery use or grouping recall.
+- Coverage gaps remain for the full cross-tab UI interruption matrix, delayed image and PhotoKit outcomes, disk exhaustion and concurrent cache faults, exhaustive proposal recall, accessibility and optional network or model paths. Tests use synthetic inputs. No live deletion was attempted. Keep unresolved safety, identity or upgrade issues blocking. Record any untested paths explicitly before promotion.
+- Next step is the [owner checklist](RELEASE_1.0_ACCEPTANCE.md). Keep the verified original IPA. No stable tag or draft. Promote only after exact hash confirmation and acceptance. Use GPT-6.2 Sol with high reasoning for fixes and medium for verified promotion.
+
+## Recovery
 
 Astra recorded the owner's About confirmation for 0.2.2 build 22. We verified the unsigned package, manifest, source tag and original ZIP independently. The signed phone binary was not inspected. Local recovery branch codex/pre-1.0 at 1b4cf29 differs from d8210ca only in documentation. Private recovery copies include the Git bundle, build 22 and [stable 13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13). For rollback review schema and signer compatibility, then sign the archived 22 IPA in place. Never uninstall. Rollback cannot undo a Photos deletion.
 
-GitHub release immutability enabled with approval. Pending Xcode 27 compilation, simulator and [device acceptance](RELEASE_1.0_ACCEPTANCE.md). No stable promotion. Use GPT-6.2 Sol with high reasoning for fixes and medium for verified promotion.
+GitHub release immutability enabled with approval. No earlier tag or release changed.
 
 [Astra audit](RELEASE_1.0_AUDIT.md) · [Plan](RELEASE_1.0_PLAN.md) · [Proposals only](FUTURE_RELEASES.md)
 

@@ -2,7 +2,7 @@
 
 PhotoKin is a native iPhone app for finding and comparing similar photos. It analyzes photos on the device. The main screen and About both say **Inspired by Nicu**.
 
-**1.0.0 is a release candidate.** [Latest stable](https://github.com/plonzari/PhotoKin/releases/latest) remains 0.2.1 build 13. See [candidate evidence](PROGRESS.md) before downloading. The features below describe 1.0.
+**[1.0.0 build 24](https://github.com/plonzari/PhotoKin/releases/tag/experimental-24-1) is a release candidate.** [Latest stable](https://github.com/plonzari/PhotoKin/releases/latest) remains 0.2.1 build 13. See [candidate evidence](PROGRESS.md) before downloading. The features below describe 1.0.
 
 - **Clean** suggests possible copies and photos of the same moment. **Subjects** groups shared labels. **Aesthetics** compares color and layout.
 - **Explore** combines dates, albums and location. Pick a seed for Visual, Moment, Subject or Appearance search. Compare side by side, zoom, adjust thresholds or try optional local quality and model review.
@@ -92,7 +92,7 @@ From PowerShell in this checkout, choose one command. The script checks SHA-256 
 
 ```powershell
 .\Scripts\Get-PhotoKin.ps1 -Destination .\build\stable
-.\Scripts\Get-PhotoKin.ps1 -Experimental -Destination .\build\experimental
+.\Scripts\Get-PhotoKin.ps1 -Tag experimental-24-1 -Destination .\build\experimental
 ```
 
 [Install and test on iPhone](RELEASE_1.0_ACCEPTANCE.md). [See the latest tested revision and limitations](PROGRESS.md).
