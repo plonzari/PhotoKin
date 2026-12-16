@@ -78,3 +78,13 @@ Sideloadly is third-party software. Its site listed version **0.80.0** and adver
 
 3. Check all three hashes agree with the linked Actions run summary. Stop on any mismatch. Follow sections 4–6 with the same account and bundle identifier. Keep the unsigned file unchanged for section 7.
 4. In Settings → About verify version and build. In Explore choose a disposable sample, intersect album and date filters, switch modes and compare a match. Try limited access and check excluded items disappear. Check favorite protection and cancel removal before submitting. Real deletion needs separate authorization.
+
+## 10. Validate the expanded experimental build
+
+1. Download [build 22](https://github.com/plonzari/PhotoKin/releases/download/experimental-22-1/PhotoKin-unsigned.ipa) and compare the hash with [the manifest](https://github.com/plonzari/PhotoKin/releases/download/experimental-22-1/build.json) and [the run](https://github.com/plonzari/PhotoKin/actions/runs/49684361043). Use sections 4–6 to install over the existing app. Keep the same signing account and installed identity. Do not uninstall.
+2. Open **Clean** and **Settings → About**. Check **Inspired by Nicu** in both places, version 0.2.2, build 22 and preference continuity. Keep **Protect favorites** on.
+3. In **Explore**, choose **Filters** and try dates and albums. Under limited access check that albums are unavailable. Choose a seed, switch modes and change each slider. Tap a match, pinch to zoom and open **Compare**.
+4. For a photo with GPS, open its preview and tap the location pin. Use **Filter library around this photo** offline. Separately, if comfortable sharing the coordinates and language preference with Apple, enable **Allow lookup for this photo**, tap **Look up place**, verify the map and tap **Clear lookup**. No phone location permission is needed.
+5. In **Clean**, choose **Duplicates → Find groups**. Pause and resume. Repeat with **Same moment**, **Subjects** and **Aesthetics**. Try **Inspect photo**. Select disposable nonfavorites manually and open **Review removal**. Verify count, component labels and iCloud warning. Go back without confirming. Never test deletion on personal photos.
+6. In Explore matches use **Estimate quality for top 12**. Verify ordering leaves similarity and selections unchanged. With a compatible on-device model, try the optional top-three comparison under Subject or Moment. Unavailable models should leave numerical matches accessible.
+7. With full access, interrupt a scan and reopen the same mode. Check cache reuse, then **Settings → Clear cached analysis**. Check that the library remains intact. Test large text, VoiceOver and offline use. Record only aggregate behavior and the build number. Keep logs and personal media private.

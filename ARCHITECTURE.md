@@ -2,6 +2,14 @@
 
 The [specification](SPECIFICATION.md) defines behavior. All analysis budgets and weights below are starting points for measurement. The M1 shell and build boundary are implemented. The [progress log](PROGRESS.md) tracks compilation and device evidence.
 
+## Experimental implementation at build 22
+
+The design below includes longer-term goals. See [the handoff](PROGRESS.md) for measured coverage. FeatureInventory owns a scoped SQLite connection in Caches. Schema v1 holds asset identity and edit date. The v2 transaction adds per-mode derived features. A temporary incoming table gates reuse while the reader reconciles each page. The full unfiltered snapshot removes missing IDs. Filtered snapshots only update visible rows. An authorization downgrade purges persistent analysis. No original images or address results are stored in the inventory.
+
+Seed search merges exact scores by page. Group scans use a separate temporary SQLite proposal index. Duplicate checks compare normalized regions and feature prints. Moment scores can include [pose joints](https://developer.apple.com/documentation/vision/poseproviding/joint(for:)). [Aesthetic estimates](https://developer.apple.com/documentation/vision/calculateimageaestheticsscoresrequest) and face capture quality only change review ordering. [Multimodal prompting](https://developer.apple.com/documentation/foundationmodels/analyzing-images-with-multimodal-prompting) uses the default on-device model on explicit request with three attempts per search.
+
+[Maps support](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) and [Apple Maps terms, Attachment 6](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) were checked for this build. A single-photo [reverse lookup](https://developer.apple.com/documentation/mapkit/mkreversegeocodingrequest) requires consent, displays its map beside the address and clears its one in-memory result on exit, opt-out, backgrounding, scope change or memory pressure. Local IPTC captions use offline editing input only.
+
 ## Boundaries
 
 Start with one iPhone app target and test targets. Use Swift 6 concurrency checking, SwiftUI observation and small protocol boundaries where tests need a substitute. Keep UI state on the main actor. Let workers own their framework objects and pass immutable IDs, metadata snapshots and scores between them.

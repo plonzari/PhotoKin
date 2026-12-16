@@ -2,7 +2,7 @@
 
 PhotoKin is a native iPhone app for finding and comparing similar photos. It analyzes photos on the device. The main screen and About both say **Inspired by Nicu**.
 
-**Explore photos.** Stable 0.2.1 compares up to 200 nearby photos. Experimental 0.2.2 adds filtered library searches, visual, moment, subject and appearance comparisons, grouping and individual removal after review. Deletion can sync to other devices. Downloads from iCloud start off. See [Progress](PROGRESS.md) for validation.
+**Explore photos.** Stable 0.2.1 compares up to 200 nearby photos. Experimental 0.2.2 adds filtered library searches, visual, moment, subject and appearance comparisons, grouping and manual batch removal after review. Deletion can sync to other devices. Downloads from iCloud start off. See [Progress](PROGRESS.md) for validation.
 
 | Start here | Use it for |
 | --- | --- |
@@ -77,3 +77,14 @@ Follow the [Windows and iPhone checklist](INSTALLATION.md#3-prepare-the-free-app
 [Latest confirmed build](https://github.com/plonzari/PhotoKin/releases/latest) · [Unsigned stable IPA](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) · [Experimental archives](https://github.com/plonzari/PhotoKin/releases)
 
 Successful main pushes archive the same tested package under experimental-BUILD-ATTEMPT. Check build.json for the source revision and SHA-256. Only owner-confirmed hardware builds qualify for stable promotion.
+
+### Windows downloads
+
+From PowerShell in this checkout, choose one command. The script checks SHA-256 and refuses to overwrite a file. Use a fresh destination on repeat downloads.
+
+```powershell
+.\Scripts\Get-PhotoKin.ps1 -Destination .\build\stable
+.\Scripts\Get-PhotoKin.ps1 -Experimental -Destination .\build\experimental
+```
+
+[Install and test on iPhone](INSTALLATION.md#10-validate-the-expanded-experimental-build). [See the latest tested revision and limitations](PROGRESS.md).
