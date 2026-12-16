@@ -1,5 +1,11 @@
 # Install PhotoKin from Windows 11
 
+**Stable 1.0.0 · build 24** · [Stable release](https://github.com/plonzari/PhotoKin/releases/tag/v1.0.0) · [PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/download/v1.0.0/PhotoKin.ipa) · [SHA-256](https://github.com/plonzari/PhotoKin/releases/download/v1.0.0/PhotoKin.ipa.sha256)
+
+Download both files to an empty folder. Run `Get-FileHash -Algorithm SHA256 -LiteralPath .\PhotoKin.ipa` and compare the result with PhotoKin.ipa.sha256 before signing. Build 24 has SHA-256 `06457904ed2927cb4f87d64034b342c1f8edf9cf1324e37c6ca0b80e4f623ae0`.
+
+For first installation start at [§3](#3-prepare-the-free-apple-account). For updates use [§6](#6-update-in-place-and-keep-the-app-signed). If you already installed the build 24 experiment, the stable IPA is identical. Keep that installation and renew as usual. Sections 1 and 2 cover development builds.
+
 Use the existing [plonzari/PhotoKin repository](https://github.com/plonzari/PhotoKin). Handle all Apple Account, passcode and verification prompts privately on your Windows PC or iPhone.
 
 ## 1. Push a source update from Windows
@@ -49,12 +55,14 @@ Sideloadly is third-party software. Its site listed version **0.80.0** and adver
 ## 6. Update in place and keep the app signed
 
 1. Record the current About version, build and complete effective bundle identifier privately. Note the four thresholds, favorite protection and download choice. Keep the existing installation and a verified recovery IPA.
-2. Use the exact candidate from [Progress](PROGRESS.md). Verify the unsigned hash before signing. Keep the same Apple Account, Personal Team, bundle ID mode and other Sideloadly options. Update over USB as in §5. Stop on a changed identifier, a second icon or a request to uninstall. Verify About and preferences using [acceptance](RELEASE_1.0_ACCEPTANCE.md).
-3. For manual refresh, connect by USB and repeat signing with the latest successful IPA and the same identity before provisioning expires. Use a reminder about six days after the last signing. If the app has expired, try the same in-place refresh with the latest IPA. Keep the existing app on the device to preserve its local data.
+2. Use the verified stable IPA above. Verify the unsigned hash before signing. Keep the same Apple Account, Personal Team, bundle ID mode and other Sideloadly options. Update over USB as in §5. Stop on a changed identifier, a second icon or a request to uninstall. Verify About and preferences using [acceptance](RELEASE_1.0_ACCEPTANCE.md).
+3. For manual refresh, connect by USB and repeat signing with the verified IPA for your installed release and the same identity before provisioning expires. Use a reminder about six days after the last signing. If the app has expired, try the same in-place refresh with that same IPA. Keep the existing app on the device to preserve its local data.
 4. For automatic refresh, enable the option the vendor calls **Automatic App Refreshing** before signing the latest build. Keep Sideloadly's daemon running and the PC awake when the iPhone is connected. USB is sufficient. If using Wi-Fi, first connect by USB, open iTunes, choose the device icon, then **Summary → Options → Sync with this iPhone over Wi-Fi → Apply**. Verify that Sideloadly sees the phone while unplugged with both devices on the same local network. Retain a copy of the latest verified IPA for manual recovery. When installing an update with automatic refresh enabled, confirm the daemon is enrolled for the new build. [Sideloadly refresh FAQ](https://sideloadly.io/faq.html) · [Apple iTunes Wi-Fi setup](https://support.apple.com/guide/itunes/itns3751d862/windows)
-5. Renewal is separate from candidate acceptance. Re-sign the same verified IPA when needed.
+5. Renewal keeps the same build. Re-sign the same verified IPA when needed.
 
 ## 7. Promote a confirmed iPhone build
+
+**Completed for 1.0.0.** [Promotion run](https://github.com/plonzari/PhotoKin/actions/runs/49718127787) created the tag and draft from the original upload. The published release is immutable. Keep this procedure as a record. The current scripts pin 1.0.0 and must be reviewed for a new version before any future promotion.
 
 1. After installing and testing on your physical iPhone, confirm **PhotoKin → Settings → About → Version and Build**. Keep the unmodified unsigned IPA and its verified SHA-256. Report which checks passed and which are still open.
 2. In [Actions → Prepare stable release](https://github.com/plonzari/PhotoKin/actions/workflows/stable.yml), click **Run workflow**, choose **Branch: main**, and enter the numeric ID at the end of the exact artifact URL. Enter the tested IPA's SHA-256, check the physical-iPhone confirmation, and write a short public changes summary and known limitations. Click **Run workflow**. The workflow checks the original iOS run attempt and checksum, tags the original commit and prepares a draft with `PhotoKin.ipa` and `PhotoKin.ipa.sha256`.
@@ -81,7 +89,7 @@ Sideloadly is third-party software. Its site listed version **0.80.0** and adver
 
 ## 10. Validate the expanded experimental build
 
-Historical build 22 procedure only. For 1.0 use the [acceptance sheet](RELEASE_1.0_ACCEPTANCE.md).
+Historical build 22 procedure only. For 1.0 see the [acceptance record](RELEASE_1.0_ACCEPTANCE.md).
 
 1. Download [build 22](https://github.com/plonzari/PhotoKin/releases/download/experimental-22-1/PhotoKin-unsigned.ipa) and compare the hash with [the manifest](https://github.com/plonzari/PhotoKin/releases/download/experimental-22-1/build.json) and [the run](https://github.com/plonzari/PhotoKin/actions/runs/49684361043). Use sections 4–6 to install over the existing app. Keep the same signing account and installed identity. Do not uninstall.
 2. Open **Clean** and **Settings → About**. Check **Inspired by Nicu** in both places, version 0.2.2, build 22 and preference continuity. Keep **Protect favorites** on.

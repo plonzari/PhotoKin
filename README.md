@@ -2,7 +2,9 @@
 
 PhotoKin is a native iPhone app for finding and comparing similar photos. It analyzes photos on the device. The main screen and About both say **Inspired by Nicu**.
 
-**[1.0.0 build 24](https://github.com/plonzari/PhotoKin/releases/tag/experimental-24-1) is a release candidate.** [Latest stable](https://github.com/plonzari/PhotoKin/releases/latest) remains 0.2.1 build 13. See [candidate evidence](PROGRESS.md) before downloading. The features below describe 1.0.
+**[PhotoKin 1.0.0 build 24](https://github.com/plonzari/PhotoKin/releases/tag/v1.0.0) is the latest stable release.** The owner confirmed it on a physical iPhone. If build 24 is already installed, no update is needed.
+
+[Download PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) · [Download checksum](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa.sha256) · [Release notes](RELEASE_NOTES.md)
 
 - **Clean** suggests possible copies and photos of the same moment. **Subjects** groups shared labels. **Aesthetics** compares color and layout.
 - **Explore** combines dates, albums and location. Pick a seed for Visual, Moment, Subject or Appearance search. Compare side by side, zoom, adjust thresholds or try optional local quality and model review.
@@ -28,7 +30,7 @@ Scores are relative. Search keeps up to 500 matches and bounded grouping can mis
 2. Keep changes on a branch for review. Review source, commit metadata and CI outputs before publishing. Keep personal photos, real metadata, app databases, device logs, signing material, Apple Account credentials and verification codes off GitHub.
 3. Edit `project.yml` and Swift sources in Windows. The workflow generates the Xcode project on macOS. Project files, DerivedData, result bundles, packages and local signing files are ignored by Git.
 
-## GitHub Actions build contract for M1
+## GitHub Actions build contract
 
 The [iOS workflow](.github/workflows/ios.yml) uses `xcode-27`, a standard arm64 runner with free standard runner usage for public repositories. As of 2026-12-15 its inventory lists Xcode 27.2 and iPhone 18 Pro simulators on iOS 27.0 and 27.2. Check the current inventory and SDK matrix before changing the pin. [GitHub runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) · [Standard runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) · [Apple SDK matrix](https://developer.apple.com/xcode/system-requirements/)
 
@@ -55,19 +57,19 @@ xcodebuild -project PhotoKin.xcodeproj -scheme PhotoKin \
 
 ## Get an IPA on Windows
 
+Get the stable build from [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) or [Download PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa). Find older builds in [Releases](https://github.com/plonzari/PhotoKin/releases). To download and verify the latest stable IPA in PowerShell, run `.\Scripts\Get-PhotoKin.ps1` from the checkout. Use `-Destination` if an IPA with the same filename already exists in Downloads.
+
 For an experimental build, open [Actions → iOS](https://github.com/plonzari/PhotoKin/actions/workflows/ios.yml), open the green `main` run for the commit you want, and select the ZIP under **Summary → Artifacts**. Extract the outer ZIP and keep the IPA and checksum. Compare the output below with `PhotoKin-unsigned.ipa.sha256` before signing. [GitHub artifact download](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\PhotoKin-unsigned.ipa
 ```
 
-Get the stable build from [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) or [Download PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa). Find older builds in [Releases](https://github.com/plonzari/PhotoKin/releases). To download and verify the latest stable IPA in PowerShell, run `.\Scripts\Get-PhotoKin.ps1` from the checkout. Use `-Destination` if an IPA with the same filename already exists in Downloads.
-
 The normal cycle is to commit and push source, download the CI artifact, install it with Sideloadly, then [promote those exact bytes](INSTALLATION.md#7-promote-a-confirmed-iphone-build) after confirming the build on your iPhone. Save the original ZIP and hash before the artifact expires. The app version comes from `project.yml` and the build number from the iOS Actions run number. **Settings → About** shows both. Reruns keep the build number and get a new attempt number. Use the artifact URL and SHA-256 to distinguish them.
 
 ## Free Apple Account limits
 
-[Apple's Personal Team documentation](https://developer.apple.com/help/account/basics/about-your-developer-account) describes personal testing through Xcode. [Sideloadly](https://sideloadly.io/) is a separate third-party signing tool. Verify compatibility on the actual device in M1.
+[Apple's Personal Team documentation](https://developer.apple.com/help/account/basics/about-your-developer-account) describes personal testing through Xcode. [Sideloadly](https://sideloadly.io/) is a separate third-party signing tool.
 
 | Limit | Consequence |
 | --- | --- |
@@ -84,15 +86,15 @@ Follow the [Windows and iPhone checklist](INSTALLATION.md#3-prepare-the-free-app
 
 [Latest confirmed build](https://github.com/plonzari/PhotoKin/releases/latest) · [Unsigned stable IPA](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) · [Experimental archives](https://github.com/plonzari/PhotoKin/releases)
 
-Successful main pushes archive the same tested package under experimental-BUILD-ATTEMPT. Check build.json for the source revision and SHA-256. Only owner-confirmed hardware builds qualify for stable promotion.
+Successful iOS builds from main pushes archive the same tested package under experimental-BUILD-ATTEMPT. Check build.json for the source revision and SHA-256. Only owner-confirmed hardware builds qualify for stable promotion.
 
 ### Windows downloads
 
-From PowerShell in this checkout, choose one command. The script checks SHA-256 and refuses to overwrite a file. Use a fresh destination on repeat downloads.
+The first command downloads Latest. The second downloads the archived experiment that supplied the same build 24 bytes. The script checks SHA-256 and refuses to overwrite a file. Use a fresh destination on repeat downloads.
 
 ```powershell
 .\Scripts\Get-PhotoKin.ps1 -Destination .\build\stable
 .\Scripts\Get-PhotoKin.ps1 -Tag experimental-24-1 -Destination .\build\experimental
 ```
 
-[Install and test on iPhone](RELEASE_1.0_ACCEPTANCE.md). [See the latest tested revision and limitations](PROGRESS.md).
+[Install and update on iPhone](INSTALLATION.md). [See the latest tested revision and limitations](PROGRESS.md).

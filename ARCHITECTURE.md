@@ -1,12 +1,12 @@
 # PhotoKin technical design
 
-## 1.0 candidate changes
+## Stable 1.0.0 build 24
 
 Schema 2 and the extraction recipe remain compatible. A pending purge survives a superseding reload. Reads validate descriptor shape and range. Subject postings include the extraction floor and empty keys cannot trigger exhaustive comparison. Review tracks the original scope, generation, ordered snapshots and displayed images separately from transient pixels. The shared library serializes removal and refreshes after submission. See [release notes](RELEASE_NOTES.md) and [delivery controls](INSTALLATION.md#7-promote-a-confirmed-iphone-build).
 
 The [specification](SPECIFICATION.md) defines behavior. All analysis budgets and weights below are starting points for measurement. The M1 shell and build boundary are implemented. The [progress log](PROGRESS.md) tracks compilation and device evidence.
 
-## Experimental implementation at build 22
+## Analysis architecture inherited from build 22
 
 The design below includes longer-term goals. See [the handoff](PROGRESS.md) for measured coverage. FeatureInventory owns a scoped SQLite connection in Caches. Schema v1 holds asset identity and edit date. The v2 transaction adds per-mode derived features. A temporary incoming table gates reuse while the reader reconciles each page. The full unfiltered snapshot removes missing IDs. Filtered snapshots only update visible rows. An authorization downgrade purges persistent analysis. No original images or address results are stored in the inventory.
 

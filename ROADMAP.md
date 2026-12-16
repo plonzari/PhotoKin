@@ -1,5 +1,7 @@
 # Milestone plan
 
+**[1.0.0 build 24](https://github.com/plonzari/PhotoKin/releases/tag/v1.0.0) is released.** This sequence preserves the original milestones and acceptance targets. See [verified results](PROGRESS.md) and [unapproved proposals](FUTURE_RELEASES.md). No new milestone is active.
+
 Follow the revised sequence below. The original milestones retain their acceptance criteria. References such as S1 point to [SPECIFICATION.md](SPECIFICATION.md). The current handoff is in [PROGRESS.md](PROGRESS.md).
 
 ## Revised sequence after the architecture audit

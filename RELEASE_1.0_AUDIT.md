@@ -1,5 +1,7 @@
 # PhotoKin 1.0 release audit
 
+> Historical planning record. For the published 1.0.0 build 24 outcome see [release notes](RELEASE_NOTES.md) and [acceptance](RELEASE_1.0_ACCEPTANCE.md).
+
 **16 December 2026 · Independent review of 0.2.2 build 22 · Hold stable promotion**
 
 The owner confirmed build **22** in About on an iPhone 18 Pro and is happy with it. Preserve it. Keep the existing five tabs, four numerical searches, optional local review, offline filters and manual removal. The strongest reasons to hold 1.0 are that a person can confirm removal without seeing the selected images, an old comparison may open a fresh review, and loss of access can leave a photo’s coordinates in Filters. No unintended deletion, credential leak or production crash was observed. The review identifies paths to harm and missing evidence.

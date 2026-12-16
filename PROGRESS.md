@@ -1,20 +1,28 @@
 # PhotoKin handoff
 
-**1.0.0 build 24 · attempt 1 · 16 December 2026 · Awaiting physical iPhone acceptance**
+**1.0.0 build 24 · attempt 1 · 16 December 2026 · Published as Latest**
 
-[Unsigned IPA](https://github.com/plonzari/PhotoKin/releases/download/experimental-24-1/PhotoKin-unsigned.ipa) · [Immutable prerelease and checksum](https://github.com/plonzari/PhotoKin/releases/tag/experimental-24-1) · [Actions](https://github.com/plonzari/PhotoKin/actions/runs/49715451710) · [Artifact ZIP](https://github.com/plonzari/PhotoKin/actions/runs/49715451710/artifacts/16962881091) · [Source 91157115c00e1ed4b039bfb7e34cf347c59e4287](https://github.com/plonzari/PhotoKin/commit/91157115c00e1ed4b039bfb7e34cf347c59e4287)
+[Stable release](https://github.com/plonzari/PhotoKin/releases/tag/v1.0.0) · [PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/download/v1.0.0/PhotoKin.ipa) · [SHA-256](https://github.com/plonzari/PhotoKin/releases/download/v1.0.0/PhotoKin.ipa.sha256) · [Promotion workflow](https://github.com/plonzari/PhotoKin/actions/runs/49718127787)
+
+[Original experiment](https://github.com/plonzari/PhotoKin/releases/tag/experimental-24-1) · [Actions](https://github.com/plonzari/PhotoKin/actions/runs/49715451710) · [Artifact ZIP](https://github.com/plonzari/PhotoKin/actions/runs/49715451710/artifacts/16962881091) · [Source 91157115c00e1ed4b039bfb7e34cf347c59e4287](https://github.com/plonzari/PhotoKin/commit/91157115c00e1ed4b039bfb7e34cf347c59e4287)
 
 Unsigned IPA SHA-256 `06457904ed2927cb4f87d64034b342c1f8edf9cf1324e37c6ca0b80e4f623ae0`
 
-Xcode 27.2 built the unsigned arm64 iPhone Release and verified packaging. On iPhone 18 Pro simulator with iOS 27.2, 44 unit tests and one UI test passed with zero failures and zero skips. Physical-device validation is pending. [Stable 13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) remains Latest.
+Xcode 27.2 built the unsigned arm64 iPhone Release and verified packaging. On iPhone 18 Pro simulator with iOS 27.2, 44 unit tests and one UI test passed with zero failures and zero skips. The owner confirmed build 24 works satisfactorily on a physical iPhone. [Stable 13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) remains available.
 
-## Candidate evidence
+## Stable publication
+
+On 16 December 2026 the owner authorized publication. Both unsigned build 24 downloads on Windows matched the original Actions upload byte for byte. The [promotion workflow](https://github.com/plonzari/PhotoKin/actions/runs/49718127787) verified artifact 16962881091 and tagged the tested commit. No rebuild or signing occurred. The draft, [versioned IPA](https://github.com/plonzari/PhotoKin/releases/download/v1.0.0/PhotoKin.ipa) and [Latest download](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) matched the original. The published checksum names PhotoKin.ipa.
+
+GitHub confirmed an immutable, public release and the [Latest redirect](https://github.com/plonzari/PhotoKin/releases/latest). All seven previous releases and their tags remained available. Later documentation commits on main do not change the tagged source.
+
+## Build and test evidence
 
 - Original ZIP SHA-256 `b820fd6e72694d9df01a3da387699fb8ca02c86fac7191633e8cd09e0f0e8837`, GitHub expiry 23 December 2026 at 04:15:30 UTC. Saved separately with evidence and three verified files. Matched manifest, checksum basename, GitHub digests, pinned tag and direct IPA. Eight IPA entries, expected app files, no signature command or provisioning profile. Bundle com.sorin.photokin, minimum iOS 27.0, family 1.
 - Windows checks passed for Swift syntax, Python compilation and mock promotion tests, PowerShell parsing and synthetic downloads, YAML parsing, local links, ignore rules and Git whitespace. Build [23](https://github.com/plonzari/PhotoKin/actions/runs/49714067829) failed compiling a duplicate test. Removed it and isolated the picker callback. Build 24 had only App Intents metadata warnings for an unused framework.
 - Synthetic simulator results included 100,000 inventory records in 0.48 seconds, top 500 of 100,000 in 0.77 seconds and 352 bytes per synthetic Appearance record. These do not establish device performance, peak memory, battery use or grouping recall.
-- Coverage gaps remain for the full cross-tab UI interruption matrix, delayed image and PhotoKit outcomes, disk exhaustion and concurrent cache faults, exhaustive proposal recall, accessibility and optional network or model paths. Tests use synthetic inputs. No live deletion was attempted. Keep unresolved safety, identity or upgrade issues blocking. Record any untested paths explicitly before promotion.
-- Next step is the [owner checklist](RELEASE_1.0_ACCEPTANCE.md). Keep the verified original IPA. No stable tag or draft. Promote only after exact hash confirmation and acceptance. Use GPT-6.2 Sol with high reasoning for fixes and medium for verified promotion.
+- Coverage gaps remain for the full cross-tab UI interruption matrix, delayed image and PhotoKit outcomes, disk exhaustion and concurrent cache faults, exhaustive proposal recall, accessibility and optional network or model paths. Tests use synthetic inputs. The automated suite used fake writers. The owner gave overall device acceptance. See the [acceptance record](RELEASE_1.0_ACCEPTANCE.md) for what was individually verified.
+- The 1.0 development cycle is closed. No publication blocker remains. Keep build 24 installed and renew signing as needed. Wait for a separately approved task. For a reported regression, use GPT-6.2 Sol with high reasoning. Future work must use a new version and preserve the published assets.
 
 ## Recovery
 
@@ -30,7 +38,7 @@ GitHub release immutability enabled with approval. No earlier tag or release cha
 
 - [Permanent unsigned IPA](https://github.com/plonzari/PhotoKin/releases/download/experimental-22-1/PhotoKin-unsigned.ipa) · [Manifest and checksum](https://github.com/plonzari/PhotoKin/releases/tag/experimental-22-1) · [Actions run](https://github.com/plonzari/PhotoKin/actions/runs/49684361043) · [ZIP](https://github.com/plonzari/PhotoKin/actions/runs/49684361043/artifacts/16949320530)
 - Source commit [d8210ca0da7255d1f54846c3cf0a14a19490bce7](https://github.com/plonzari/PhotoKin/commit/d8210ca0da7255d1f54846c3cf0a14a19490bce7), attempt 1. Windows download SHA-256 `c6460fc1b1b180cc15c1e39d02c34458a7cfbad74b548eb92d8dc8e068b0d78e` matched the manifest, checksum and release asset digest. Inspected all eight ZIP entries and plist. No profile, signature directory or user media. Bundle com.sorin.photokin, iOS 27.0, version 0.2.2 build 22.
-- Xcode 27.2 unsigned iPhone compilation and package checks passed. Simulator passed 38 unit tests and one UI test with zero failures. Actual iPhone validation is outstanding. [Latest stable](https://github.com/plonzari/PhotoKin/releases/latest) remains owner-confirmed 0.2.1 build 13. [Stable IPA](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa)
+- Xcode 27.2 unsigned iPhone compilation and package checks passed. Simulator passed 38 unit tests and one UI test with zero failures. At this handoff, device testing was pending. The owner subsequently confirmed build 22. The stable release at that time was 0.2.1 build 13. [Stable IPA](https://github.com/plonzari/PhotoKin/releases/download/v0.2.1-build.13/PhotoKin.ipa)
 - Builds 15 and 16 exposed an obsolete grouping API and Swift pointer isolation errors. [17](https://github.com/plonzari/PhotoKin/actions/runs/49672861373) passed after fixes. [18](https://github.com/plonzari/PhotoKin/actions/runs/49676202252) added the inventory, radius and batch review. Build 19 exposed initializer ambiguity and isolation errors. [20](https://github.com/plonzari/PhotoKin/actions/runs/49679067580) passed after corrections. [21](https://github.com/plonzari/PhotoKin/actions/runs/49682209174) added Maps and access controls. Every green batch was archived before advancing. Both downloader modes passed on Windows using experimental 21 and stable 13.
 - PROJECT_AUDIT.md was absent. Used the revised roadmap and original milestone criteria. Preserved the existing local work on search, grouping, filters and removal. Project release and installation rules remain in AGENTS.md.
 
@@ -63,7 +71,7 @@ The existing checkout is on `main` and tracks `origin/main` at [plonzari/PhotoKi
 - [Run 13 attempt 2](https://github.com/plonzari/PhotoKin/actions/runs/49613646906/attempts/2) passed on `d28afdac405c24a75b693664c63870e13ffde90a`. Xcode 27.2 compiled the unsigned arm64 iPhone Release build. The iPhone 18 Pro simulator on iOS 27.2 passed 11 tests (15 cases including parameterized inputs), with zero failures and zero skips. Device package validation and artifact upload passed.
 - [PhotoKin-unsigned-13-2](https://github.com/plonzari/PhotoKin/actions/runs/49613646906/artifacts/16917572553) was the experimental baseline for stable promotion. The downloaded ZIP matched GitHub's archive digest. Its build manifest and IPA plist matched the commit, attempt, app identity, version and build. The unsigned IPA SHA-256 `e8dd6505faa7b79ad561bb7aec4ad6e2888601f2fbeb49b4e2e27cc94e7599f3` matched both the CI package log and included checksum. The artifact expires on December 22, 2026.
 - The owner confirmed installing and testing this exact build on a physical iPhone 18 Pro and reported that it works. Specific Photos and iCloud scenarios, in-place installed identity and preference continuity, and signing renewal still need separate evidence. [Device checklist](INSTALLATION.md#8-verify-photos-access-and-icloud-changes-on-iphone)
-- Published [v0.2.1-build.13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) at the tested commit and verified the [Latest release](https://github.com/plonzari/PhotoKin/releases/latest) redirect. Downloaded [PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/latest/download/PhotoKin.ipa) and checked its bytes against the original CI SHA-256 and the published checksum. [Stable promotion](INSTALLATION.md#7-promote-a-confirmed-iphone-build)
+- Published [v0.2.1-build.13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) at the tested commit and verified the Latest redirect at the time. Downloaded [PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/download/v0.2.1-build.13/PhotoKin.ipa) and checked its bytes against the original CI SHA-256 and the published checksum. [Stable promotion](INSTALLATION.md#7-promote-a-confirmed-iphone-build)
 
 ## PhotoKin 0.2.0
 
@@ -92,7 +100,7 @@ On the iPhone, install build 11 with the existing Sideloadly setup. In Clean, ta
 
 | Check | Result |
 | --- | --- |
-| Runner inventory and tools | GitHub lists `xcode-27` as a standard hosted runner. Its inventory includes Xcode 27.2 and iPhone 18 Pro simulators on iOS 27.0 and 27.2. XcodeGen 2.49.1 asset digest and the two action release commits were reviewed. See [CI references](README.md#github-actions-build-contract-for-m1). |
+| Runner inventory and tools | GitHub lists `xcode-27` as a standard hosted runner. Its inventory includes Xcode 27.2 and iPhone 18 Pro simulators on iOS 27.0 and 27.2. XcodeGen 2.49.1 asset digest and the two action release commits were reviewed. See [CI references](README.md#github-actions-build-contract). |
 | Local validation | Windows checks passed for synthetic simulator selection, the 1024 px icon, Markdown links, public file review and IPA validation with mocked macOS tools. The package requires `UIDeviceFamily` to equal `[1]`. |
 | GitHub repository and revision | [plonzari/PhotoKin](https://github.com/plonzari/PhotoKin) is public. |
 | XcodeGen project generation and Swift/XCTest compilation | Passed on `381696e66801b294db6ed5da527797e84bcb49fe` in [Actions run 5](https://github.com/plonzari/PhotoKin/actions/runs/49451376761) with Xcode 27.2. The iPhone 18 Pro simulator on iOS 27.2 reported 2 tests passed, 0 failed and 0 skipped. The unsigned iPhone Release build completed. |

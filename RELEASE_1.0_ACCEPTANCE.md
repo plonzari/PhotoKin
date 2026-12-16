@@ -1,12 +1,16 @@
 # PhotoKin 1.0.0 acceptance
 
-**One release candidate · One iPhone 18 Pro session · All checks pending**
+**Accepted and published · 16 December 2026 · 1.0.0 build 24, attempt 1**
 
-Working installation confirmed by the owner at **0.2.2 build 22**. [Experimental archive](https://github.com/plonzari/PhotoKin/releases/tag/experimental-22-1) · [Stable 13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) · [Implementation gates](RELEASE_1.0_PLAN.md)
+[Stable release](https://github.com/plonzari/PhotoKin/releases/tag/v1.0.0) · [PhotoKin.ipa](https://github.com/plonzari/PhotoKin/releases/download/v1.0.0/PhotoKin.ipa) · [SHA-256](https://github.com/plonzari/PhotoKin/releases/download/v1.0.0/PhotoKin.ipa.sha256)
 
-Record **pass, fail or unverified** for each item. Keep the full installed ID, account, screenshots, photos, locations and logs private. No uninstall, no intermediate installs and no automatic deletion.
+The owner confirmed satisfactory operation on a physical iPhone and authorized stable publication. Both downloaded build 24 IPAs matched the original unsigned artifact. The checklist below preserves the test protocol. Unchecked items indicate missing or partial evidence.
 
-## Engineer before handoff
+Pre-update baseline confirmed by the owner at **0.2.2 build 22**. [Experimental archive](https://github.com/plonzari/PhotoKin/releases/tag/experimental-22-1) · [Stable 13](https://github.com/plonzari/PhotoKin/releases/tag/v0.2.1-build.13) · [Implementation gates](RELEASE_1.0_PLAN.md)
+
+Keep the full installed ID, account, screenshots, photos, locations and logs private. No uninstall, no intermediate installs and no automatic deletion.
+
+## Engineering evidence
 
 See [evidence and remaining coverage gaps](PROGRESS.md). Unchecked engineering items include partial coverage.
 
@@ -25,9 +29,9 @@ See [evidence and remaining coverage gaps](PROGRESS.md). Unchecked engineering i
 | Unsigned device build / package outcome | Release and packaging passed |
 | Artifact ID, URL, ZIP SHA-256, expiry | [16962881091](https://github.com/plonzari/PhotoKin/actions/runs/49715451710/artifacts/16962881091) · b820fd6e72694d9df01a3da387699fb8ca02c86fac7191633e8cd09e0f0e8837 · 2026-12-23 04:15:30 UTC |
 | Pinned experimental release / unsigned IPA SHA-256 | [experimental-24-1](https://github.com/plonzari/PhotoKin/releases/tag/experimental-24-1) · 06457904ed2927cb4f87d64034b342c1f8edf9cf1324e37c6ca0b80e4f623ae0 |
-| Phone OS / session date / exceptions | ___ |
+| Device acceptance | Confirmed 16 December 2026. Phone OS, signer continuity and individual test outcomes were not separately reported. |
 
-## Owner on Windows and iPhone
+## Original Windows and iPhone checklist
 
 - [ ] **Before signing**, note About build 22 and the full effective ID privately. Leave Protect favorites on. Set a non-default similarity threshold. Prepare disposable copies, a favorite and an unrelated image. Include a burst, Live Photo and GPS example if available.
 - [ ] **Update once.** Run `Get-FileHash -Algorithm SHA256 -LiteralPath .\PhotoKin-unsigned.ipa` in the candidate folder. Match all 64 digits against the recorded hash and checksum. Keep that file. [Sign locally](INSTALLATION.md#5-sign-over-usb-and-verify-the-phone) with the same Sideloadly account, team and options. Install over 22. Stop on a changed ID, second icon or lost settings.
@@ -43,6 +47,6 @@ See [evidence and remaining coverage gaps](PROGRESS.md). Unchecked engineering i
 
 ## Decision and promotion
 
-- [ ] Report build, attempt, original unsigned SHA-256, pass/fail/unverified items and whether identity stayed the same. A safety, upgrade, identity or integrity failure stops promotion. Resolve open essential evidence before signing off. Only a compilation, test or acceptance failure warrants another candidate.
-- [ ] Owner explicitly confirms this exact build and hash on the physical phone and authorizes release. No confirmation is inferred from satisfaction with 22.
-- [ ] Engineer verifies the original artifact, creates `v1.0.0` on the tested commit, checks the draft and publishes only with authority. Verify the downloaded `PhotoKin.ipa` is byte-identical to the tested unsigned input, `PhotoKin.ipa.sha256` names it correctly, notes state actual test status, Latest points to 1.0.0 and previous releases remain available. No rebuild.
+- [x] The owner confirmed build 24 on a physical iPhone and authorized publication. The unsigned SHA-256 was independently verified on Windows.
+- [x] The [stable workflow](https://github.com/plonzari/PhotoKin/actions/runs/49718127787) tagged the original source commit and created the draft. The draft IPA and checksum were downloaded and verified before publication.
+- [x] [Latest](https://github.com/plonzari/PhotoKin/releases/latest) resolved to v1.0.0. Both public IPA download routes returned the original bytes. The release is immutable and previous releases remain available.

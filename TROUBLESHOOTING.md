@@ -1,5 +1,7 @@
 # PhotoKin troubleshooting
 
+For [stable 1.0.0](https://github.com/plonzari/PhotoKin/releases/tag/v1.0.0), About should show version 1.0.0 and build 24. The experiment and stable download have identical contents. If a local file differs, verify the [versioned checksum](https://github.com/plonzari/PhotoKin/releases/download/v1.0.0/PhotoKin.ipa.sha256) before signing and keep the installed app in place.
+
 For first setup, follow [Installation](INSTALLATION.md). Useful information for Codex includes the public Actions run URL, failing step and first error, or the iOS and Sideloadly versions and the signing error text. Remove email addresses, device names and identifiers, account or team IDs, Windows paths, credentials and verification codes. Avoid attaching full device logs or signing files.
 
 ## GitHub and builds

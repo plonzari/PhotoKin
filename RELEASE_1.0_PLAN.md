@@ -1,5 +1,7 @@
 # PhotoKin 1.0.0 implementation plan
 
+> Historical planning record. For the published 1.0.0 build 24 outcome see [release notes](RELEASE_NOTES.md) and [acceptance](RELEASE_1.0_ACCEPTANCE.md).
+
 **For GPT-6.2 Sol · High reasoning, extra care at the PhotoKit and release boundaries · One coordinated batch**
 
 Read [PROGRESS](PROGRESS.md) then [ROADMAP](ROADMAP.md) under [AGENTS](AGENTS.md). Use the [audit](RELEASE_1.0_AUDIT.md) as the finding register and the [acceptance sheet](RELEASE_1.0_ACCEPTANCE.md) as the exit gate. Recheck changes since `1b4cf2976042faf344a11dd9585a589b095165cc` and official documentation for APIs touched. No full re-audit needed. The [future backlog](FUTURE_RELEASES.md) is excluded.
